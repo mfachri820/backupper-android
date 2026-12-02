@@ -159,7 +159,7 @@ class BackupEngineTest {
         val report = engine().run(listOf(a))
         assertThat(report.copied).isEqualTo(1)
         assertThat(onDrive("odd/what_ _why_ _x__y_z_").exists()).isTrue()
-        assertThat(manifest.entries.single().sourcePath).isEqualTo("odd/what? \"why\" <x>:y|z.  ")
+        assertThat(manifest.entries.values.single().sourcePath).isEqualTo("odd/what? \"why\" <x>:y|z.  ")
     }
 
     @Test
