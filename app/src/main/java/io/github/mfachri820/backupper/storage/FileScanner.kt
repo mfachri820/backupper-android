@@ -1,7 +1,7 @@
 package io.github.mfachri820.backupper.storage
 
 import android.os.SystemClock
-import android.util.Log
+import io.github.mfachri820.backupper.data.AppLog
 import androidx.room.withTransaction
 import io.github.mfachri820.backupper.BuildConfig
 import io.github.mfachri820.backupper.data.db.AppDatabase
@@ -133,15 +133,15 @@ class FileScanner @Inject constructor(
                 postScan.analyze { stage, done, total -> _state.value = ScanState.Analyzing(stage, done, total) }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                Log.e(TAG, "Analysis failed", e)
+                AppLog.e(TAG, "Analysis failed", e)
             }
 
             val duration = SystemClock.elapsedRealtime() - started
             _state.value = ScanState.Done(seen, added, updated, removed, duration, SystemClock.elapsedRealtime())
-            Log.i(TAG, "Scan done: $seen files, +$added ~$updated -$removed in ${duration}ms")
+            AppLog.i(TAG, "Scan done: $seen files, +$added ~$updated -$removed in ${duration}ms")
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            Log.e(TAG, "Scan failed", e)
+            AppLog.e(TAG, "Scan failed", e)
             _state.value = ScanState.Failed(e.message ?: e.javaClass.simpleName)
         }
     }

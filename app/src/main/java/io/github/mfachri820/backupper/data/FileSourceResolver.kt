@@ -26,7 +26,7 @@ class FileSourceResolver @Inject constructor(
     /** Cleanup contexts sort by size, everything else by date (brief section 8). */
     fun defaultSort(source: FileSource): FileSort = when (source) {
         is FileSource.Group -> if (source.group == SmartGroup.SCREENSHOTS || source.group == SmartGroup.MESSENGER_RECEIVED ||
-            source.group == SmartGroup.MESSENGER_SENT
+            source.group == SmartGroup.MESSENGER_SENT || source.group == SmartGroup.SIMILAR || source.group == SmartGroup.BLURRY
         ) {
             FileSort.DATE
         } else {

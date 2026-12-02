@@ -114,6 +114,10 @@ class BackupViewModel @Inject constructor(
         viewModelScope.launch { settingsRepo.setMoveToTrash(value) }
     }
 
+    fun setMoveOlderThanDays(days: Int) {
+        viewModelScope.launch { settingsRepo.setMoveOlderThanDays(days) }
+    }
+
     fun setFullVerify(value: Boolean) {
         viewModelScope.launch { settingsRepo.setFullVerify(value) }
     }

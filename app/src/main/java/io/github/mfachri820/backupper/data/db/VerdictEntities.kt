@@ -47,6 +47,8 @@ data class VerdictKey(
     val fileModifiedAt: Long,
 )
 
+data class PhotoTodo(val id: Long, val volumeId: String, val relativePath: String)
+
 data class GroupTotal(
     val itemCount: Int,
     val totalBytes: Long,
@@ -132,6 +134,12 @@ interface AnalysisDao {
 
     @Query("SELECT * FROM files WHERE volumeId = :volumeId")
     suspend fun allFiles(volumeId: String): List<FileEntity>
+
+    @Query("SELECT id, volumeId, relativePath FROM files WHERE kind = 'IMAGE' AND isHidden = 0 AND sharpness IS NULL AND sizeBytes > 0")
+    suspend fun imagesToAnalyze(): List<PhotoTodo>
+
+    @Query("UPDATE files SET perceptualHash = :hash, sharpness = :sharpness, brightness = :brightness WHERE id = :id")
+    suspend fun setPhotoMetrics(id: Long, hash: Long?, sharpness: Double, brightness: Double?)
 
     @Query("UPDATE files SET reviewedAt = :at WHERE id IN (:ids)")
     suspend fun setReviewed(ids: List<Long>, at: Long?)

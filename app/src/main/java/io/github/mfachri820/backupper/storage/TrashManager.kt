@@ -2,7 +2,7 @@ package io.github.mfachri820.backupper.storage
 
 import android.content.Context
 import android.media.MediaScannerConnection
-import android.util.Log
+import io.github.mfachri820.backupper.data.AppLog
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.mfachri820.backupper.data.db.FileDao
 import io.github.mfachri820.backupper.data.db.FileEntity
@@ -227,7 +227,7 @@ class TrashManager @Inject constructor(
             try {
                 nomedia.createNewFile()
             } catch (e: IOException) {
-                Log.w(TAG, "Couldn't create .nomedia in trash", e)
+                AppLog.w(TAG, "Couldn't create .nomedia in trash", e)
             }
         }
         return dir

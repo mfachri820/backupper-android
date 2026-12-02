@@ -43,10 +43,14 @@ data class BrowseUiState(
     val searchResults: List<FileEntity>? = null,
     val selection: SelectionState = SelectionState(),
     val trayActions: Map<Long, TrayAction> = emptyMap(),
+    /** Brief 7.4: matches in the backup manifest, searchable while the drive is unplugged. */
+    val driveMatches: List<DriveMatch> = emptyList(),
 ) {
     /** The files currently on screen (what selection tools act on). */
     val visibleFiles: List<FileEntity> get() = searchResults ?: rootFiles
 }
+
+data class DriveMatch(val driveLabel: String, val sourcePath: String, val backedUpAt: Long, val sizeBytes: Long)
 
 private data class RootContent(val folders: List<FolderTotal>, val files: List<FileEntity>, val kinds: List<KindTotal>)
 private data class SearchContent(val query: String, val tab: BrowseTab, val results: List<FileEntity>?)
@@ -57,6 +61,7 @@ class BrowseViewModel @Inject constructor(
     tray: TrayRepository,
     messages: MessageBus,
     strings: Strings,
+    backupDao: io.github.mfachri820.backupper.data.db.BackupDao,
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
@@ -82,8 +87,19 @@ class BrowseViewModel @Inject constructor(
         SearchContent(q, t, if (q.isBlank()) null else r)
     }
 
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+    private val driveMatches = combine(
+        query.map { it.trim() }.distinctUntilChanged().debounce(250).flatMapLatest { q ->
+            if (q.length < 2) flowOf(emptyList()) else backupDao.searchManifest(io.github.mfachri820.backupper.domain.FolderPaths.containsLikePattern(q))
+        },
+        backupDao.observeDrives(),
+    ) { rows, drives ->
+        val labels = drives.associate { it.driveId to it.label }
+        rows.map { DriveMatch(labels[it.driveId] ?: "?", it.sourcePath, it.backedUpAt, it.sizeBytes) }
+    }
+
     val uiState: StateFlow<BrowseUiState> =
-        combine(searchContent, rootContent, selection.state, tray.observeActions()) { s, root, sel, actions ->
+        combine(searchContent, rootContent, selection.state, tray.observeActions(), driveMatches) { s, root, sel, actions, dm ->
             BrowseUiState(
                 query = s.query,
                 tab = s.tab,
@@ -93,6 +109,7 @@ class BrowseViewModel @Inject constructor(
                 searchResults = s.results,
                 selection = sel,
                 trayActions = actions,
+                driveMatches = if (s.results == null) emptyList() else dm,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BrowseUiState())
 

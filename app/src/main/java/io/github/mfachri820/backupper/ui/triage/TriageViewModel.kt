@@ -78,6 +78,7 @@ class TriageViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val verdictDao: VerdictDao,
     private val analysisDao: AnalysisDao,
+    private val similar: io.github.mfachri820.backupper.data.SmartGroupRepository,
     backedUpRepository: io.github.mfachri820.backupper.data.BackedUpRepository,
 ) : ViewModel() {
 
@@ -109,7 +110,11 @@ class TriageViewModel @Inject constructor(
         viewModelScope.launch {
             // A snapshot: decisions remove files from live groups, and cards must not shift.
             val files = resolver.observe(source).first()
-            val items = if (source == FileSource.Group(SmartGroup.DUPLICATES)) {
+            val group = (source as? FileSource.Group)?.group
+            val items = if (group == SmartGroup.SIMILAR) {
+                // Already ordered best-shot-first by the repository; keep the first of each burst.
+                similar.similarGroups(files).map { TriageItem.Group(it, setOf(it.first().id)) }
+            } else if (group == SmartGroup.DUPLICATES) {
                 val rule = settings.current().keeperRule
                 files.groupBy { it.fullHash }.values.filter { it.size > 1 }.map { copies ->
                     val keeper = DuplicateKeeper.choose(copies.map { it.toCandidate() }, rule)

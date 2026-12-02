@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Lets "Open with…" hand single files to other apps via content:// URIs. -->
+<!-- "Open with…" from the viewer, and sharing the exported log. -->
 <paths>
     <external-path name="storage" path="." />
+    <cache-path name="exports" path="exports/" />
 </paths>

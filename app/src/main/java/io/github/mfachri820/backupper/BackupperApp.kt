@@ -11,6 +11,7 @@ import coil3.video.VideoFrameDecoder
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
+import io.github.mfachri820.backupper.data.AppLog
 import io.github.mfachri820.backupper.importance.jev.JevRunner
 import io.github.mfachri820.backupper.storage.TrashPurgeWorker
 import javax.inject.Inject
@@ -28,6 +29,8 @@ class BackupperApp : Application(), SingletonImageLoader.Factory, Configuration.
     override fun onCreate() {
         if (BuildConfig.DEBUG) enableStrictMode()
         super.onCreate()
+        AppLog.init(this)
+        AppLog.i("App", "Started ${BuildConfig.VERSION_NAME}")
         TrashPurgeWorker.schedule(this)
         jevRunner.startAutoScheduling()
     }

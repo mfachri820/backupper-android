@@ -7,8 +7,8 @@
 | 2 · Selection, Tray and Trash | ✅ CI green |
 | 3 · Smart groups and triage | ✅ CI green |
 | 4 · SSD backup | ✅ CI green (engine tests pass) |
-| 5 · Jev | 🔄 Code complete, CI pending |
-| 6 · Polish | ⏳ |
+| 5 · Jev | ✅ CI green |
+| 6 · Polish | 🔄 Code complete, CI pending |
 
 ## Target setup
 
@@ -43,7 +43,11 @@
 | 2026-12-02 | Jev file names are **off** by default | Privacy first (brief 6.4); turn on in Settings › Importance engine. |
 | 2026-12-02 | Jev runs only in a WorkManager job; rules run during every scan | A scan must never wait for the network; cached Jev answers survive rescans while the file is unchanged. |
 | 2026-12-02 | Learning = folder + kind patterns: ≥3 decisions on junk/unsure suggestions with ≥80 % kept | Simple, visible in Settings, resettable (brief 6.5). |
-| 2026-12-02 | Empty folders and Similar/burst photos are not in Phase 3 groups | Empty folders need a directory pass; similar photos are scheduled for Phase 6 in the brief. |
+| 2026-12-02 | One editable backup plan (sources + Copy / Move-older-than-N-days) instead of several saved profiles | Covers the brief's example ("move camera files older than 30 days") with less UI; more profiles can be added later. |
+| 2026-12-02 | Similar photos: dHash on a 128 px raster, Hamming ≤ 6, within 10 min; blurry = Laplacian variance < 60 or mean luminance < 28 | Thresholds are first guesses; tune them on your photos. |
+| 2026-12-02 | Restore runs in the app (not a background worker) | Restores are user-driven and usually small; it uses the same .part + hash + verify rules. |
+| 2026-12-02 | Widget/tile open the app, which starts the backup | Android doesn't allow starting a foreground backup service from a widget or tile in the background. |
+| 2026-12-02 | Empty folders are still not a cleanup group | Needs a directory pass; left out to keep scans fast. | Empty folders need a directory pass; similar photos are scheduled for Phase 6 in the brief. |
 
 Library versions (checked 2026-12-02): see `gradle/libs.versions.toml`.
 
@@ -174,3 +178,25 @@ missing answers, MockWebServer (Bearer header, 429 retry, 401 not retried).
 - [ ] Turn Jev off: Jev reasons disappear after the rescan; rule suggestions still work.
 - [ ] Keep 3+ screenshots from the same folder that were suggested as junk: Settings shows the learned pattern; they stop being suggested. "Forget what was learned" undoes it.
 - [ ] With "Send file names" off, nothing about the name is sent (verify by reading the request list if you use a proxy — optional).
+
+## Phase 6 · Polish
+
+**Done:** similar/burst photo groups (perceptual hash + time window, best shot preselected in triage group cards),
+blurry/dark photo group, backup plan with "move files older than N days" (keep recent on the phone; Move only after
+full-hash verification), browse the backup drive and restore files/folders (verified, never overwriting), offline
+search of the manifest in Browse ("On your drive: … backed up …"), home-screen widget and Quick Settings tile for
+Back up now, local rolling log with export (no Jev key, full paths only in debug builds).
+
+**Performance targets (brief §4): not measured.** They need your phone: first index of 50,000 files < 60 s,
+rescan < 5 s, smooth scrolling of 10,000 thumbnails, selecting 5,000 items instantly. Please time them (checklist below)
+and I'll profile whatever misses.
+
+### Phone test checklist (Phase 6)
+- [ ] After the scan, "Similar photos" groups bursts; triage shows one card per burst with the sharpest preselected.
+- [ ] "Blurry or dark photos" contains photos that really are blurry/dark (tell me about false positives).
+- [ ] Backup › Plan › "Move older than 30 days": the next backup frees space and keeps the last 30 days on the phone.
+- [ ] Backup › Browse drive: open folders, restore a file you deleted; it comes back in its original folder.
+- [ ] Unplug the drive, search Browse for a backed-up file name: "On your drive: … backed up …" appears.
+- [ ] Add the widget and the Quick Settings tile; each opens the app and starts Back up now with the drive plugged in.
+- [ ] Settings › Export log shares a text file.
+- [ ] Performance: first scan time ____, rescan time ____, scrolling 10k thumbnails smooth? ____, select-all of 5,000 instant? ____

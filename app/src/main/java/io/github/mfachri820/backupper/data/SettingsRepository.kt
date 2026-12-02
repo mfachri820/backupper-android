@@ -33,6 +33,11 @@ data class AppSettings(
     val moveToTrash: Boolean = false,
     /** Copy mode: re-hash every copied file instead of a size check plus a sample. */
     val fullVerify: Boolean = false,
+    /**
+     * Plan "keep recent" (brief 7.2): 0 = Copy only. N > 0 = also *move* files older than N days
+     * off the phone (after a verified copy), keeping the last N days on the phone.
+     */
+    val moveOlderThanDays: Int = 0,
 ) {
     val largeFileBytes: Long get() = largeFileMb.toLong() * 1_000_000
 
@@ -41,6 +46,7 @@ data class AppSettings(
         const val DEFAULT_LARGE_FILE_MB = 100
         val TRASH_RETENTION_CHOICES = listOf(7, 14, 30, 60, 90)
         val LARGE_FILE_CHOICES = listOf(50, 100, 250, 500, 1000)
+        val MOVE_OLDER_CHOICES = listOf(0, 30, 90, 180, 365)
         val DEFAULT_KEYWORDS = listOf(
             "invoice", "contract", "passport", "certificate", "receipt", "visa", "license", "licence",
             "diploma", "transcript", "insurance", "tax", "bank", "statement", "id card", "ktp", "kk",
@@ -89,6 +95,7 @@ class SettingsRepository @Inject constructor(
         val FULL_VERIFY = booleanPreferencesKey("full_verify")
         val DEVICE_ID = stringPreferencesKey("device_id")
         val LAST_SPEED = longPreferencesKey("last_backup_speed_bps")
+        val MOVE_OLDER_DAYS = intPreferencesKey("move_older_than_days")
     }
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map { p ->
@@ -102,6 +109,7 @@ class SettingsRepository @Inject constructor(
                 ?: BackupSource.DEFAULT,
             moveToTrash = p[Keys.MOVE_TO_TRASH] ?: false,
             fullVerify = p[Keys.FULL_VERIFY] ?: false,
+            moveOlderThanDays = p[Keys.MOVE_OLDER_DAYS] ?: 0,
         )
     }
 
@@ -119,6 +127,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setBackupSources(sources: Set<BackupSource>) = edit { it[Keys.BACKUP_SOURCES] = sources.joinToString(",") { s -> s.name } }
     suspend fun setMoveToTrash(value: Boolean) = edit { it[Keys.MOVE_TO_TRASH] = value }
     suspend fun setFullVerify(value: Boolean) = edit { it[Keys.FULL_VERIFY] = value }
+    suspend fun setMoveOlderThanDays(days: Int) = edit { it[Keys.MOVE_OLDER_DAYS] = days.coerceIn(0, 3650) }
 
     /** Stable random id for this phone, stored in the manifest (brief 7.3 step 5). */
     suspend fun deviceId(): String {

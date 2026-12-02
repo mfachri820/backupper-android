@@ -35,6 +35,7 @@ import io.github.mfachri820.backupper.domain.FileLayout
 import io.github.mfachri820.backupper.domain.FileSource
 import io.github.mfachri820.backupper.ui.files.countAndSize
 import io.github.mfachri820.backupper.ui.files.formatCount
+import io.github.mfachri820.backupper.ui.files.formatDate
 import io.github.mfachri820.backupper.ui.files.labelRes
 import io.github.mfachri820.backupper.ui.selection.SelectableFileGrid
 import io.github.mfachri820.backupper.ui.selection.SelectionScaffold
@@ -96,6 +97,14 @@ private fun BrowseBody(
     Column(modifier) {
         val results = state.searchResults
         if (results != null) {
+            state.driveMatches.take(5).forEach { m ->
+                Text(
+                    stringResource(R.string.on_drive_match, m.sourcePath.substringAfterLast('/'), m.driveLabel, formatDate(m.backedUpAt)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                )
+            }
             Text(
                 pluralStringResource(R.plurals.search_result_count, results.size, formatCount(results.size)),
                 style = MaterialTheme.typography.labelLarge,

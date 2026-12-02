@@ -107,4 +107,12 @@ enum class SmartGroup {
     LIKELY_JUNK,
     /** Already on a backup drive (same size and date): safe to free (brief 5.4). */
     BACKED_UP,
+    /** Bursts and near-identical shots (perceptual hash + time window). */
+    SIMILAR,
+    /** Blurry or very dark photos (Laplacian variance, mean luminance). */
+    BLURRY,
+    ;
+
+    /** Groups whose triage cards show several files at once, with a keeper to pick. */
+    val isGroupedCards: Boolean get() = this == DUPLICATES || this == SIMILAR
 }

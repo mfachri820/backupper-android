@@ -468,4 +468,32 @@
     <string name="learning_no_stats">No decisions yet. Triage some files and Backupper will learn what you keep.</string>
     <string name="learning_pattern">You keep %1$s in %2$s (%3$d of %4$d): no longer suggested as junk.</string>
     <string name="learning_reset">Forget what was learned</string>
+    <!-- Phase 6: polish -->
+    <string name="analyzing_photos">Checking photos for bursts and blur… %1$s / %2$s</string>
+    <string name="group_similar">Similar photos</string>
+    <string name="group_similar_desc">Bursts and near-identical shots. Keep the best, free the rest.</string>
+    <string name="group_blurry">Blurry or dark photos</string>
+    <string name="group_blurry_desc">Photos that look out of focus or almost black.</string>
+    <string name="drive_not_connected">The drive isn\'t connected. Plug it in and try again.</string>
+    <string name="restore_folder">Restore everything here</string>
+    <plurals name="restore_selected">
+        <item quantity="one">Restore %1$d item</item>
+        <item quantity="other">Restore %1$d items</item>
+    </plurals>
+    <string name="restoring">Restoring %1$s / %2$s</string>
+    <string name="restore_done">Restored %1$d · %2$d already on the phone · %3$d kept as copies · %4$d failed</string>
+    <string name="on_drive_match">On your drive: %1$s is on %2$s, backed up %3$s</string>
+    <string name="plan_title">Plan</string>
+    <string name="plan_copy_only">Copy only</string>
+    <plurals name="plan_move_older">
+        <item quantity="one">Move older than %1$d day</item>
+        <item quantity="other">Move older than %1$d days</item>
+    </plurals>
+    <string name="plan_copy_explain">Copies new files to the drive. Nothing is removed from the phone.</string>
+    <plurals name="plan_move_explain">
+        <item quantity="one">Copies new files, then moves files older than %1$d day off the phone after each copy is verified. The last %1$d day stays on the phone.</item>
+        <item quantity="other">Copies new files, then moves files older than %1$d days off the phone after each copy is verified. The last %1$d days stay on the phone.</item>
+    </plurals>
+    <string name="settings_export_log">Export log</string>
+    <string name="widget_description">One tap to back up to your SSD</string>
 </resources>

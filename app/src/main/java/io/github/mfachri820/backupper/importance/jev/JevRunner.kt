@@ -1,7 +1,7 @@
 package io.github.mfachri820.backupper.importance.jev
 
 import android.content.Context
-import android.util.Log
+import io.github.mfachri820.backupper.data.AppLog
 import androidx.hilt.work.HiltWorker
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -130,11 +130,11 @@ class JevRunner @Inject constructor(
                         true
                     } catch (e: JevHttpException) {
                         if (e.code == 401) authFailed = true
-                        Log.w(TAG, "Jev request failed: ${e.code}")
+                        AppLog.w(TAG, "Jev request failed: ${e.code}")
                         false
                     } catch (e: Exception) {
                         if (e is kotlinx.coroutines.CancellationException) throw e
-                        Log.w(TAG, "Jev request failed: ${e.javaClass.simpleName}")
+                        AppLog.w(TAG, "Jev request failed: ${e.javaClass.simpleName}")
                         false
                     }
                     val n = done.incrementAndGet()

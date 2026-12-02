@@ -74,6 +74,8 @@ import io.github.mfachri820.backupper.ui.navigation.TriageRoute
 import io.github.mfachri820.backupper.ui.navigation.ViewerRoute
 import io.github.mfachri820.backupper.ui.onboarding.OnboardingScreen
 import io.github.mfachri820.backupper.ui.backup.BackupScreen
+import io.github.mfachri820.backupper.ui.backup.DriveBrowseScreen
+import io.github.mfachri820.backupper.ui.navigation.DriveBrowseRoute
 
 @Composable
 fun BackupperAppRoot(appViewModel: AppViewModel = hiltViewModel()) {
@@ -181,7 +183,10 @@ private fun MainShell(appViewModel: AppViewModel, shellViewModel: ShellViewModel
                 GroupScreen(onOpenFile = openFile, onTriage = openTriage, onBack = navController::navigateUp)
             }
             composable<BackupRoute> {
-                BackupScreen(onBrowseDrive = {})
+                BackupScreen(onBrowseDrive = { driveId -> navController.navigate(DriveBrowseRoute(driveId, "Backupper")) })
+            }
+            composable<DriveBrowseRoute> {
+                DriveBrowseScreen(onBack = navController::navigateUp)
             }
             composable<SettingsRoute> {
                 SettingsScreen(onOpenTrash = { navController.navigate(TrashRoute) })

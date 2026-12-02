@@ -1,6 +1,6 @@
 package io.github.mfachri820.backupper.storage
 
-import android.util.Log
+import io.github.mfachri820.backupper.data.AppLog
 import io.github.mfachri820.backupper.data.db.AnalysisDao
 import io.github.mfachri820.backupper.data.db.FileEntity
 import io.github.mfachri820.backupper.data.db.VerdictDao
@@ -24,7 +24,7 @@ import kotlin.coroutines.coroutineContext
 /** Progress callback: (stage, done, total). */
 typealias AnalysisProgress = (AnalysisStage, Int, Int) -> Unit
 
-enum class AnalysisStage { DUPLICATES, CLASSIFYING }
+enum class AnalysisStage { DUPLICATES, PHOTOS, CLASSIFYING }
 
 /**
  * Runs after every scan (brief 4 & 6):
@@ -42,6 +42,7 @@ class PostScanProcessor @Inject constructor(
 ) {
     suspend fun analyze(progress: AnalysisProgress) = withContext(io) {
         findDuplicates(progress)
+        analyzePhotos(progress)
         classify(progress)
     }
 
@@ -75,6 +76,24 @@ class PostScanProcessor @Inject constructor(
             val file = Volumes.fileOf(c.volumeId, c.relativePath) ?: return@forEachIndexed
             val hash = try { Hashing.full(file) } catch (_: IOException) { null } ?: return@forEachIndexed
             analysisDao.setFullHash(c.id, hash)
+        }
+    }
+
+    /** Phase 6: perceptual hash, sharpness and brightness for each photo (cached in the index). */
+    private suspend fun analyzePhotos(progress: AnalysisProgress) {
+        val todo = analysisDao.imagesToAnalyze()
+        todo.forEachIndexed { i, p ->
+            if (i % 25 == 0) {
+                coroutineContext.ensureActive()
+                progress(AnalysisStage.PHOTOS, i, todo.size)
+            }
+            val file = Volumes.fileOf(p.volumeId, p.relativePath) ?: return@forEachIndexed
+            val m = PhotoAnalyzer.analyze(file)
+            if (m == null) {
+                analysisDao.setPhotoMetrics(p.id, null, -1.0, null)
+            } else {
+                analysisDao.setPhotoMetrics(p.id, m.hash, m.sharpness, m.brightness)
+            }
         }
     }
 
@@ -124,7 +143,7 @@ class PostScanProcessor @Inject constructor(
             }
         }
         if (batch.isNotEmpty()) verdictDao.upsert(batch.toList())
-        Log.i(TAG, "Classified ${todo.size} files")
+        AppLog.i(TAG, "Classified ${todo.size} files")
     }
 
     private companion object {

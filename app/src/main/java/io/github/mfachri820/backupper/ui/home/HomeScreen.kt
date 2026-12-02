@@ -240,6 +240,7 @@ private fun StorageCard(state: HomeUiState, onOpenKind: (FileKind) -> Unit) {
             is ScanState.Running -> pluralStringResource(R.plurals.scan_running, scan.filesSeen, formatCount(scan.filesSeen))
             is ScanState.Analyzing -> when (scan.stage) {
                 AnalysisStage.DUPLICATES -> stringResource(R.string.analyzing_duplicates, formatCount(scan.done), formatCount(scan.total))
+                AnalysisStage.PHOTOS -> stringResource(R.string.analyzing_photos, formatCount(scan.done), formatCount(scan.total))
                 AnalysisStage.CLASSIFYING -> stringResource(R.string.analyzing_classifying, formatCount(scan.done), formatCount(scan.total))
             }
             is ScanState.Done -> pluralStringResource(R.plurals.scan_done, state.indexedFiles, formatCount(state.indexedFiles))

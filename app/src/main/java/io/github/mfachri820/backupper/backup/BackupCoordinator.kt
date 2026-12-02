@@ -9,6 +9,7 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.mfachri820.backupper.data.AppLog
 import io.github.mfachri820.backupper.data.SettingsRepository
 import io.github.mfachri820.backupper.data.db.BackupDao
 import io.github.mfachri820.backupper.data.db.BackupRunEntity
@@ -118,7 +119,16 @@ class BackupCoordinator @Inject constructor(
         if (dao.manifestFor(driveId).isEmpty()) runCatching { manifest.importFrom(target, driveId) }
 
         val batches: List<Pair<BackupMode, List<FileEntity>>> = when (job) {
-            BackupJob.PLAN -> listOf(BackupMode.COPY to dao.pendingFiles(pendingQuery(driveId, s.backupSources, count = false)))
+            BackupJob.PLAN -> buildList {
+                add(BackupMode.COPY to dao.pendingFiles(pendingQuery(driveId, s.backupSources, count = false)))
+                if (s.moveOlderThanDays > 0) {
+                    // Keep recent: everything older than N days leaves the phone, but only after the
+                    // engine has re-verified its copy on the drive by full hash.
+                    val cutoff = System.currentTimeMillis() - s.moveOlderThanDays * 86_400_000L
+                    val old = dao.pendingFiles(pendingQuery(driveId, s.backupSources, count = false, olderThan = cutoff))
+                    if (old.isNotEmpty()) add(BackupMode.MOVE to old)
+                }
+            }
             BackupJob.TRAY -> listOf(
                 BackupMode.COPY to trayDao.entriesWithAction(TrayAction.COPY_TO_SSD).map { it.file },
                 BackupMode.MOVE to trayDao.entriesWithAction(TrayAction.MOVE_TO_SSD).map { it.file },
@@ -175,6 +185,11 @@ class BackupCoordinator @Inject constructor(
                 trayDao.remove(files.filter { it.relativePath !in failed && manifest.find(driveId, it.volumeId, it.relativePath) != null }.map { it.id })
             }
             last = report
+            AppLog.i(
+                "Backup",
+                "$mode to ${drive.label}: ${report.outcome}, copied ${report.copied}, skipped ${report.skipped}, " +
+                    "removed ${report.removedFromPhone}, failed ${report.failures.size}",
+            )
             if (report.outcome != RunOutcome.COMPLETED) break
         }
 
@@ -207,7 +222,16 @@ class BackupCoordinator @Inject constructor(
         }
     }
 
-    private fun pendingQuery(driveId: String, sources: Set<io.github.mfachri820.backupper.data.BackupSource>, count: Boolean): SimpleSQLiteQuery {
+    /**
+     * Plan files not yet on the drive; with [olderThan], ALL plan files older than that instant
+     * (backed up or not) — the Move batch of a "keep recent" plan.
+     */
+    private fun pendingQuery(
+        driveId: String,
+        sources: Set<io.github.mfachri820.backupper.data.BackupSource>,
+        count: Boolean,
+        olderThan: Long? = null,
+    ): SimpleSQLiteQuery {
         val prefixes = sources.flatMap { it.prefixes }
         if (prefixes.isEmpty()) {
             return SimpleSQLiteQuery(if (count) "SELECT 0 AS itemCount, 0 AS totalBytes" else "SELECT * FROM files WHERE 0")
@@ -218,10 +242,15 @@ class BackupCoordinator @Inject constructor(
             args += "$it/%"
             "(f.parentPath = ? OR f.parentPath LIKE ?)"
         }
-        args += driveId
-        val where = "f.volumeId = '${Volumes.PRIMARY}' AND f.isHidden = 0 AND ($folderClause) AND NOT EXISTS (" +
-            "SELECT 1 FROM manifest m WHERE m.driveId = ? AND m.sourceVolumeId = f.volumeId AND m.sourcePath = f.relativePath " +
-            "AND m.sizeBytes = f.sizeBytes AND m.modifiedAt = f.modifiedAt)"
+        val where = if (olderThan != null) {
+            args += olderThan
+            "f.volumeId = '${Volumes.PRIMARY}' AND f.isHidden = 0 AND f.isLocked = 0 AND ($folderClause) AND f.modifiedAt < ?"
+        } else {
+            args += driveId
+            "f.volumeId = '${Volumes.PRIMARY}' AND f.isHidden = 0 AND ($folderClause) AND NOT EXISTS (" +
+                "SELECT 1 FROM manifest m WHERE m.driveId = ? AND m.sourceVolumeId = f.volumeId AND m.sourcePath = f.relativePath " +
+                "AND m.sizeBytes = f.sizeBytes AND m.modifiedAt = f.modifiedAt)"
+        }
         val select = if (count) "SELECT COUNT(*) AS itemCount, COALESCE(SUM(f.sizeBytes), 0) AS totalBytes" else "SELECT f.*"
         val order = if (count) "" else " ORDER BY f.modifiedAt"
         return SimpleSQLiteQuery("$select FROM files f WHERE $where$order", args.toTypedArray())

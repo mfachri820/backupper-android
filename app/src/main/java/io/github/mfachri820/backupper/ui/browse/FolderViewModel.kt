@@ -215,7 +215,8 @@ class GroupViewModel @Inject constructor(
 
 private fun groupLayout(source: FileSource): FileLayout = when (source) {
     is FileSource.Group -> when (source.group) {
-        SmartGroup.SCREENSHOTS, SmartGroup.MESSENGER_RECEIVED, SmartGroup.MESSENGER_SENT, SmartGroup.BIG_VIDEOS, SmartGroup.BACKED_UP -> FileLayout.GRID
+        SmartGroup.SCREENSHOTS, SmartGroup.MESSENGER_RECEIVED, SmartGroup.MESSENGER_SENT, SmartGroup.BIG_VIDEOS, SmartGroup.BACKED_UP,
+        SmartGroup.SIMILAR, SmartGroup.BLURRY -> FileLayout.GRID
         else -> FileLayout.LIST
     }
     else -> FileLayout.LIST

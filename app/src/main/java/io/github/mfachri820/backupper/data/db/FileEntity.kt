@@ -63,6 +63,10 @@ data class FileEntity(
      * The scanner rewrites changed files without it, so a modified file is suggested again.
      */
     val reviewedAt: Long? = null,
+    /** Variance of the Laplacian on a small raster (low = blurry); -1 = couldn't analyse. Images only. */
+    val sharpness: Double? = null,
+    /** Mean luminance 0..255 (low = dark). Images only. */
+    val brightness: Double? = null,
 )
 
 /** The columns the incremental scanner needs to decide whether a file changed. */

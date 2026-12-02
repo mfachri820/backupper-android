@@ -26,6 +26,9 @@ import kotlinx.serialization.Serializable
 /** Selectable grid for a smart group or the Decide-later inbox. */
 @Serializable data class GroupRoute(val source: String)
 
+/** Browse a backup drive starting at [path] (e.g. "Backupper"). */
+@Serializable data class DriveBrowseRoute(val driveId: String, val path: String)
+
 /** All files of one kind; [kind] is a FileKind name. */
 @Serializable data class KindRoute(val kind: String)
 

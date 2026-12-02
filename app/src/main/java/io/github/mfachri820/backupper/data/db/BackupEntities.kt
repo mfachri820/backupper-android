@@ -98,6 +98,9 @@ interface BackupDao {
     @Upsert
     suspend fun upsertManifest(entries: List<ManifestRecordEntity>)
 
+    @Query("SELECT * FROM manifest WHERE driveId = :driveId AND destPath = :destPath LIMIT 1")
+    suspend fun manifestByDest(driveId: String, destPath: String): ManifestRecordEntity?
+
     @Query("SELECT * FROM manifest WHERE driveId = :driveId")
     suspend fun manifestFor(driveId: String): List<ManifestRecordEntity>
 

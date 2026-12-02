@@ -133,6 +133,7 @@ fun BackupScreen(onBrowseDrive: (String) -> Unit, viewModel: BackupViewModel = h
             }
 
             item { SourcesCard(state.settings.backupSources, viewModel::toggleSource) }
+            item { PlanCard(state.settings.moveOlderThanDays, viewModel::setMoveOlderThanDays) }
             item {
                 OptionRow(stringResource(R.string.backup_option_full_verify), state.settings.fullVerify, viewModel::setFullVerify)
             }
@@ -223,6 +224,7 @@ private fun DriveCard(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = onBrowse) { Text(stringResource(R.string.browse_drive)) }
                     TextButton(onClick = { confirmForget = true }) { Text(stringResource(R.string.forget_drive)) }
                 }
             }
@@ -317,6 +319,31 @@ private fun SourcesCard(selected: Set<BackupSource>, onToggle: (BackupSource) ->
                 }
             }
             Text(stringResource(R.string.backup_sources_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Plan "keep recent" (brief 7.2): Copy only, or move files older than N days off the phone. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlanCard(days: Int, onChange: (Int) -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.plan_title), style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                io.github.mfachri820.backupper.data.AppSettings.MOVE_OLDER_CHOICES.forEach { d ->
+                    FilterChip(
+                        selected = days == d,
+                        onClick = { onChange(d) },
+                        label = { Text(if (d == 0) stringResource(R.string.plan_copy_only) else pluralStringResource(R.plurals.plan_move_older, d, d)) },
+                    )
+                }
+            }
+            Text(
+                if (days == 0) stringResource(R.string.plan_copy_explain) else pluralStringResource(R.plurals.plan_move_explain, days, days),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

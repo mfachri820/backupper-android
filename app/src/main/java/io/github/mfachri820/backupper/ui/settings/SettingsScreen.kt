@@ -31,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -147,6 +148,8 @@ fun SettingsScreen(onOpenTrash: () -> Unit, viewModel: SettingsViewModel = hiltV
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            val context = LocalContext.current
+            OutlinedButton(onClick = { exportLog(context) }) { Text(stringResource(R.string.settings_export_log)) }
         }
     }
 }
@@ -188,6 +191,18 @@ private fun SwipeRow(direction: SwipeDirection, decision: TriageDecision, onChan
             }
         }
     }
+}
+
+/** Shares the local rolling log (brief section 8). It never contains the Jev key. */
+private fun exportLog(context: android.content.Context) {
+    val dir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
+    val file = io.github.mfachri820.backupper.data.AppLog.exportTo(java.io.File(dir, "backupper-log.txt"))
+    val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file)
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    context.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 private fun SwipeDirection.labelRes(): Int = when (this) {

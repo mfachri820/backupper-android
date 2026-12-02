@@ -5,6 +5,7 @@ import io.github.mfachri820.backupper.data.db.AnalysisDao
 import io.github.mfachri820.backupper.data.db.FileEntity
 import io.github.mfachri820.backupper.data.db.GroupTotal
 import io.github.mfachri820.backupper.domain.FileSort
+import io.github.mfachri820.backupper.domain.PhotoMetrics
 import io.github.mfachri820.backupper.domain.SmartGroup
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -31,6 +32,8 @@ class SmartGroupRepository @Inject constructor(
         val flows = SmartGroup.entries.map { group ->
             if (group == SmartGroup.DUPLICATES) {
                 dao.observeFiles(query(group, s, FileSort.SIZE)).map { duplicateSummary(it) }
+            } else if (group == SmartGroup.SIMILAR) {
+                dao.observeFiles(query(group, s, FileSort.DATE)).map { similarSummary(it) }
             } else {
                 dao.observeTotal(totalQuery(group, s)).map { SmartGroupSummary(group, it.itemCount, it.totalBytes) }
             }
@@ -43,7 +46,22 @@ class SmartGroupRepository @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observeFiles(group: SmartGroup, sort: FileSort): Flow<List<FileEntity>> =
-        settings.settings.flatMapLatest { s -> dao.observeFiles(query(group, s, sort)) }
+        settings.settings.flatMapLatest { s ->
+            val flow = dao.observeFiles(query(group, s, sort))
+            if (group == SmartGroup.SIMILAR) flow.map { files -> similarGroups(files).flatten() } else flow
+        }
+
+    /** Bursts/near-duplicates as lists of files, best shot first (sharpest, then highest resolution). */
+    fun similarGroups(files: List<FileEntity>): List<List<FileEntity>> {
+        val byId = files.associateBy { it.id }
+        return PhotoMetrics.similarGroups(files.mapNotNull { f -> f.perceptualHash?.let { PhotoMetrics.PhotoPoint(f.id, f.modifiedAt, it) } })
+            .map { ids -> ids.mapNotNull { byId[it] }.sortedWith(compareByDescending<FileEntity> { it.sharpness ?: 0.0 }.thenByDescending { (it.width ?: 0).toLong() * (it.height ?: 0) }) }
+    }
+
+    private fun similarSummary(files: List<FileEntity>): SmartGroupSummary {
+        val groups = similarGroups(files)
+        return SmartGroupSummary(SmartGroup.SIMILAR, groups.sumOf { it.size - 1 }, groups.sumOf { g -> g.drop(1).sumOf { it.sizeBytes } })
+    }
 
     fun observeInbox(sort: FileSort): Flow<List<FileEntity>> =
         dao.observeFiles(SimpleSQLiteQuery("SELECT f.* FROM files f WHERE $INBOX_WHERE ${orderBy(sort)}"))
@@ -79,6 +97,9 @@ class SmartGroupRepository @Inject constructor(
             SmartGroup.MESSENGER_SENT -> "$MESSENGER AND $SENT" to emptyArray<Any>()
             SmartGroup.JUNK_FILES -> "(f.sizeBytes = 0 OR f.extension IN ('tmp', 'temp', 'part', 'crdownload', 'partial') OR f.name LIKE '~\$%')" to emptyArray<Any>()
             SmartGroup.LIKELY_JUNK -> "EXISTS (SELECT 1 FROM verdicts v WHERE v.fileId = f.id AND v.label = 'JUNK')" to emptyArray<Any>()
+            SmartGroup.SIMILAR -> "f.kind = 'IMAGE' AND f.perceptualHash IS NOT NULL AND f.sharpness >= 0" to emptyArray<Any>()
+            SmartGroup.BLURRY -> "f.kind = 'IMAGE' AND f.sharpness >= 0 AND (f.sharpness < ? OR f.brightness < ?)" to
+                arrayOf<Any>(PhotoMetrics.BLUR_THRESHOLD, PhotoMetrics.DARK_THRESHOLD)
             SmartGroup.BACKED_UP -> "EXISTS (SELECT 1 FROM manifest m WHERE m.sourceVolumeId = f.volumeId AND m.sourcePath = f.relativePath " +
                 "AND m.sizeBytes = f.sizeBytes AND m.modifiedAt = f.modifiedAt)" to emptyArray<Any>()
         }
