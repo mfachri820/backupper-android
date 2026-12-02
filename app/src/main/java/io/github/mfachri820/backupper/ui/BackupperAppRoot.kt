@@ -10,8 +10,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -22,21 +26,43 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.github.mfachri820.backupper.R
+import io.github.mfachri820.backupper.storage.AllFilesAccess
+import io.github.mfachri820.backupper.ui.browse.BrowseScreen
+import io.github.mfachri820.backupper.ui.browse.FolderScreen
+import io.github.mfachri820.backupper.ui.browse.KindScreen
 import io.github.mfachri820.backupper.ui.home.HomeScreen
 import io.github.mfachri820.backupper.ui.navigation.BackupRoute
 import io.github.mfachri820.backupper.ui.navigation.BrowseRoute
+import io.github.mfachri820.backupper.ui.navigation.FolderRoute
 import io.github.mfachri820.backupper.ui.navigation.HomeRoute
-import io.github.mfachri820.backupper.ui.navigation.OnboardingRoute
+import io.github.mfachri820.backupper.ui.navigation.KindRoute
 import io.github.mfachri820.backupper.ui.navigation.SettingsRoute
 import io.github.mfachri820.backupper.ui.navigation.TopLevelDestination
 import io.github.mfachri820.backupper.ui.navigation.TrashRoute
 import io.github.mfachri820.backupper.ui.navigation.TrayRoute
 import io.github.mfachri820.backupper.ui.navigation.TriageRoute
 import io.github.mfachri820.backupper.ui.navigation.ViewerRoute
+import io.github.mfachri820.backupper.ui.onboarding.OnboardingScreen
 import io.github.mfachri820.backupper.ui.placeholder.PlaceholderScreen
 
 @Composable
-fun BackupperAppRoot() {
+fun BackupperAppRoot(appViewModel: AppViewModel = hiltViewModel()) {
+    val context = LocalContext.current
+    val hasAccess by appViewModel.hasAllFilesAccess.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        appViewModel.onResume()
+        onPauseOrDispose { }
+    }
+
+    if (!hasAccess) {
+        OnboardingScreen(onGrantClick = { AllFilesAccess.openSettings(context) })
+    } else {
+        MainShell()
+    }
+}
+
+@Composable
+private fun MainShell() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -58,19 +84,31 @@ fun BackupperAppRoot() {
             modifier = Modifier.padding(innerPadding),
         ) {
             composable<HomeRoute> {
-                HomeScreen(onNavigate = { route -> navController.navigate(route) })
+                HomeScreen(
+                    onNavigate = { route -> navController.navigate(route) },
+                    onOpenKind = { kind -> navController.navigate(KindRoute(kind.name)) },
+                )
             }
             composable<BrowseRoute> {
-                PlaceholderScreen(R.string.screen_browse, R.string.placeholder_browse)
+                BrowseScreen(
+                    onOpenFolder = { path -> navController.navigate(FolderRoute(path)) },
+                    onOpenKind = { kind -> navController.navigate(KindRoute(kind.name)) },
+                )
+            }
+            composable<FolderRoute> {
+                FolderScreen(
+                    onOpenFolder = { path -> navController.navigate(FolderRoute(path)) },
+                    onBack = navController::navigateUp,
+                )
+            }
+            composable<KindRoute> {
+                KindScreen(onBack = navController::navigateUp)
             }
             composable<BackupRoute> {
                 PlaceholderScreen(R.string.screen_backup, R.string.placeholder_backup)
             }
             composable<SettingsRoute> {
                 PlaceholderScreen(R.string.screen_settings, R.string.placeholder_settings)
-            }
-            composable<OnboardingRoute> {
-                PlaceholderScreen(R.string.screen_onboarding, R.string.placeholder_onboarding, navController::navigateUp)
             }
             composable<TriageRoute> {
                 PlaceholderScreen(R.string.screen_triage, R.string.placeholder_triage, navController::navigateUp)

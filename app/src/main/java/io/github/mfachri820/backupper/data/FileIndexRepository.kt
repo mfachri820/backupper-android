@@ -1,6 +1,12 @@
 package io.github.mfachri820.backupper.data
 
 import io.github.mfachri820.backupper.data.db.FileDao
+import io.github.mfachri820.backupper.data.db.FileEntity
+import io.github.mfachri820.backupper.data.db.FolderTotal
+import io.github.mfachri820.backupper.data.db.KindTotal
+import io.github.mfachri820.backupper.domain.FileKind
+import io.github.mfachri820.backupper.domain.FileSort
+import io.github.mfachri820.backupper.domain.FolderPaths
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -11,7 +17,7 @@ data class IndexSummary(
     val totalBytes: Long,
 )
 
-/** Read/write access to the on-device file index. The scanner arrives in Phase 1. */
+/** Read access to the on-device file index (the scanner writes it). */
 @Singleton
 class FileIndexRepository @Inject constructor(
     private val fileDao: FileDao,
@@ -20,4 +26,24 @@ class FileIndexRepository @Inject constructor(
         combine(fileDao.observeCount(), fileDao.observeTotalBytes()) { count, bytes ->
             IndexSummary(fileCount = count, totalBytes = bytes)
         }
+
+    fun observeKindTotals(): Flow<List<KindTotal>> = fileDao.observeKindTotals()
+
+    fun observeSubfolders(volumeId: String, parent: String): Flow<List<FolderTotal>> {
+        val prefix = FolderPaths.childPrefix(parent)
+        return fileDao.observeSubfolders(volumeId, parent, prefix, FolderPaths.prefixEnd(prefix))
+    }
+
+    fun observeFilesIn(volumeId: String, parent: String, sort: FileSort): Flow<List<FileEntity>> =
+        fileDao.observeFilesIn(volumeId, parent, sort.sql)
+
+    fun observeFilesOfKind(kind: FileKind, sort: FileSort): Flow<List<FileEntity>> =
+        fileDao.observeFilesOfKind(kind, sort.sql)
+
+    fun search(query: String, sort: FileSort, limit: Int = SEARCH_LIMIT): Flow<List<FileEntity>> =
+        fileDao.search(FolderPaths.containsLikePattern(query), sort.sql, limit)
+
+    companion object {
+        const val SEARCH_LIMIT = 500
+    }
 }

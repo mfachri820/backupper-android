@@ -6,16 +6,21 @@ import io.github.mfachri820.backupper.R
 import kotlin.reflect.KClass
 import kotlinx.serialization.Serializable
 
-// Type-safe Navigation Compose routes. Arguments get added as screens become real.
+// Type-safe Navigation Compose routes.
 @Serializable data object HomeRoute
 @Serializable data object BrowseRoute
 @Serializable data object BackupRoute
 @Serializable data object SettingsRoute
-@Serializable data object OnboardingRoute
 @Serializable data object TriageRoute
 @Serializable data object ViewerRoute
 @Serializable data object TrayRoute
 @Serializable data object TrashRoute
+
+/** A folder on the primary volume; [path] is volume-relative, "" = storage root. */
+@Serializable data class FolderRoute(val path: String)
+
+/** All files of one kind; [kind] is a FileKind name. */
+@Serializable data class KindRoute(val kind: String)
 
 /** Destinations shown in the bottom navigation bar. */
 enum class TopLevelDestination(

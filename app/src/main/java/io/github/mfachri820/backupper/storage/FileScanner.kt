@@ -1,0 +1,189 @@
+package io.github.mfachri820.backupper.storage
+
+import android.os.SystemClock
+import android.util.Log
+import androidx.room.withTransaction
+import io.github.mfachri820.backupper.BuildConfig
+import io.github.mfachri820.backupper.data.db.AppDatabase
+import io.github.mfachri820.backupper.data.db.FileDao
+import io.github.mfachri820.backupper.data.db.FileEntity
+import io.github.mfachri820.backupper.data.di.ApplicationScope
+import io.github.mfachri820.backupper.data.di.IoDispatcher
+import io.github.mfachri820.backupper.domain.FileKind
+import io.github.mfachri820.backupper.domain.FolderPaths
+import io.github.mfachri820.backupper.domain.IndexedState
+import io.github.mfachri820.backupper.domain.ScanDecision
+import io.github.mfachri820.backupper.domain.ScanDiff
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
+
+sealed interface ScanState {
+    data object Idle : ScanState
+    data class Running(val filesSeen: Int) : ScanState
+    data class Done(
+        val filesSeen: Int,
+        val added: Int,
+        val updated: Int,
+        val removed: Int,
+        val durationMs: Long,
+        val finishedAtElapsed: Long,
+    ) : ScanState
+    data class Failed(val message: String) : ScanState
+}
+
+/**
+ * Incremental indexer (brief section 4):
+ * 1. MediaStore pass for media metadata (fast, one query).
+ * 2. Filesystem walk for everything; unchanged files (path, size, mtime) only get their
+ *    lastSeenScanId bumped, new/changed files are (re)written in batches.
+ * 3. Rows not seen in this scan are removed (the file vanished).
+ * Only one scan runs at a time; requests during a scan are coalesced into one follow-up.
+ */
+@Singleton
+class FileScanner @Inject constructor(
+    private val db: AppDatabase,
+    private val fileDao: FileDao,
+    private val mediaStoreReader: MediaStoreReader,
+    @IoDispatcher private val io: CoroutineDispatcher,
+    @ApplicationScope private val appScope: CoroutineScope,
+) {
+    private val mutex = Mutex()
+    @Volatile private var rescanRequested = false
+
+    private val _state = MutableStateFlow<ScanState>(ScanState.Idle)
+    val state: StateFlow<ScanState> = _state.asStateFlow()
+
+    /** Starts a scan in the background (or queues one if a scan is running). */
+    fun requestScan() {
+        appScope.launch {
+            if (!mutex.tryLock()) {
+                rescanRequested = true
+                return@launch
+            }
+            try {
+                do {
+                    rescanRequested = false
+                    runScan()
+                } while (rescanRequested)
+            } finally {
+                mutex.unlock()
+            }
+        }
+    }
+
+    private suspend fun runScan() = withContext(io) {
+        if (!AllFilesAccess.isGranted()) return@withContext
+        val root = Volumes.rootOf(Volumes.PRIMARY) ?: return@withContext
+        val started = SystemClock.elapsedRealtime()
+        val scanId = System.currentTimeMillis()
+        _state.value = ScanState.Running(0)
+        try {
+            val existing = HashMap<String, IndexedState>()
+            for (s in fileDao.snapshot(Volumes.PRIMARY)) {
+                existing[s.relativePath] = IndexedState(s.id, s.sizeBytes, s.modifiedAt, s.firstSeenAt, s.isLocked)
+            }
+            val media = mediaStoreReader.read(root)
+
+            val seenIds = ArrayList<Long>(BATCH_SEEN)
+            val writes = ArrayList<FileEntity>(BATCH_WRITE)
+            var seen = 0
+            var added = 0
+            var updated = 0
+
+            for (entry in FileWalker.walk(root)) {
+                seen++
+                when (val d = ScanDiff.decide(existing[entry.relativePath], entry.sizeBytes, entry.modifiedAt)) {
+                    is ScanDecision.Unchanged -> {
+                        seenIds += d.id
+                        if (seenIds.size >= BATCH_SEEN) flushSeen(seenIds, scanId)
+                    }
+                    is ScanDecision.Changed -> {
+                        updated++
+                        writes += entityFor(entry, media[entry.relativePath], scanId, d.id, d.firstSeenAt, d.isLocked)
+                    }
+                    ScanDecision.New -> {
+                        added++
+                        writes += entityFor(entry, media[entry.relativePath], scanId, 0, scanId, false)
+                    }
+                }
+                if (writes.size >= BATCH_WRITE) flushWrites(writes)
+                if (seen % PROGRESS_EVERY == 0) {
+                    coroutineContext.ensureActive()
+                    _state.value = ScanState.Running(seen)
+                }
+            }
+            flushSeen(seenIds, scanId)
+            flushWrites(writes)
+            val removed = fileDao.deleteNotSeenIn(Volumes.PRIMARY, scanId)
+
+            val duration = SystemClock.elapsedRealtime() - started
+            _state.value = ScanState.Done(seen, added, updated, removed, duration, SystemClock.elapsedRealtime())
+            Log.i(TAG, "Scan done: $seen files, +$added ~$updated -$removed in ${duration}ms")
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.e(TAG, "Scan failed", e)
+            _state.value = ScanState.Failed(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    private suspend fun flushSeen(ids: ArrayList<Long>, scanId: Long) {
+        if (ids.isEmpty()) return
+        fileDao.markSeen(ids.toList(), scanId)
+        ids.clear()
+    }
+
+    private suspend fun flushWrites(rows: ArrayList<FileEntity>) {
+        if (rows.isEmpty()) return
+        val batch = rows.toList()
+        rows.clear()
+        db.withTransaction { fileDao.upsert(batch) }
+    }
+
+    private fun entityFor(
+        entry: WalkEntry,
+        media: MediaInfo?,
+        scanId: Long,
+        id: Long,
+        firstSeenAt: Long,
+        isLocked: Boolean,
+    ): FileEntity {
+        val ext = FolderPaths.extensionOf(entry.name)
+        return FileEntity(
+            id = id,
+            volumeId = Volumes.PRIMARY,
+            relativePath = entry.relativePath,
+            parentPath = FolderPaths.parentOf(entry.relativePath),
+            name = entry.name,
+            extension = ext,
+            mimeType = media?.mimeType,
+            kind = FileKind.classify(ext, media?.mimeType),
+            sizeBytes = entry.sizeBytes,
+            modifiedAt = entry.modifiedAt,
+            width = media?.width,
+            height = media?.height,
+            durationMs = media?.durationMs,
+            isHidden = FolderPaths.isHidden(entry.relativePath),
+            isLocked = isLocked,
+            isFavorite = media?.isFavorite ?: false,
+            firstSeenAt = firstSeenAt,
+            lastSeenScanId = scanId,
+        )
+    }
+
+    private companion object {
+        val TAG = if (BuildConfig.DEBUG) "FileScanner" else "Scanner"
+        const val BATCH_SEEN = 900 // stays under SQLite's 999 bound-parameter limit
+        const val BATCH_WRITE = 500
+        const val PROGRESS_EVERY = 500
+    }
+}

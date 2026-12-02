@@ -3,7 +3,23 @@ package io.github.mfachri820.backupper.data.db
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
+import io.github.mfachri820.backupper.domain.FileKind
 import kotlinx.coroutines.flow.Flow
+
+/** Sort orders understood by the list queries (passed as an int to keep SQL static). */
+object FileSortSql {
+    const val DATE = 0
+    const val SIZE = 1
+    const val NAME = 2
+}
+
+private const val ORDER_BY = """
+    ORDER BY
+        CASE WHEN :sort = 0 THEN modifiedAt END DESC,
+        CASE WHEN :sort = 1 THEN sizeBytes END DESC,
+        CASE WHEN :sort = 2 THEN name END COLLATE NOCASE ASC,
+        id ASC
+"""
 
 @Dao
 interface FileDao {
@@ -14,6 +30,74 @@ interface FileDao {
     @Query("SELECT COALESCE(SUM(sizeBytes), 0) FROM files")
     fun observeTotalBytes(): Flow<Long>
 
+    @Query(
+        """
+        SELECT kind, COUNT(*) AS fileCount, COALESCE(SUM(sizeBytes), 0) AS totalBytes
+        FROM files GROUP BY kind ORDER BY totalBytes DESC
+        """,
+    )
+    fun observeKindTotals(): Flow<List<KindTotal>>
+
+    // ---- Scanner ----
+
+    @Query(
+        """
+        SELECT id, relativePath, sizeBytes, modifiedAt, firstSeenAt, isLocked
+        FROM files WHERE volumeId = :volumeId
+        """,
+    )
+    suspend fun snapshot(volumeId: String): List<FileSnapshot>
+
     @Upsert
     suspend fun upsert(files: List<FileEntity>)
+
+    @Query("UPDATE files SET lastSeenScanId = :scanId WHERE id IN (:ids)")
+    suspend fun markSeen(ids: List<Long>, scanId: Long)
+
+    @Query("DELETE FROM files WHERE volumeId = :volumeId AND lastSeenScanId != :scanId")
+    suspend fun deleteNotSeenIn(volumeId: String, scanId: Long): Int
+
+    // ---- Browsing ----
+
+    /**
+     * Immediate sub-folders of a folder with their recursive totals.
+     * [prefix] is "" for the root or "<parent>/"; [prefixEnd] is its exclusive upper bound
+     * (see FolderPaths), which lets SQLite use the (volumeId, parentPath) index.
+     */
+    @Query(
+        """
+        SELECT
+            CASE WHEN instr(rest, '/') > 0 THEN substr(rest, 1, instr(rest, '/') - 1) ELSE rest END AS name,
+            COUNT(*) AS fileCount,
+            COALESCE(SUM(sizeBytes), 0) AS totalBytes
+        FROM (
+            SELECT substr(parentPath, length(:prefix) + 1) AS rest, sizeBytes
+            FROM files
+            WHERE volumeId = :volumeId
+              AND parentPath >= :prefix AND parentPath < :prefixEnd
+              AND parentPath != :parent
+        )
+        GROUP BY name
+        ORDER BY totalBytes DESC
+        """,
+    )
+    fun observeSubfolders(
+        volumeId: String,
+        parent: String,
+        prefix: String,
+        prefixEnd: String,
+    ): Flow<List<FolderTotal>>
+
+    @Query("SELECT * FROM files WHERE volumeId = :volumeId AND parentPath = :parent $ORDER_BY")
+    fun observeFilesIn(volumeId: String, parent: String, sort: Int): Flow<List<FileEntity>>
+
+    @Query("SELECT * FROM files WHERE kind = :kind $ORDER_BY")
+    fun observeFilesOfKind(kind: FileKind, sort: Int): Flow<List<FileEntity>>
+
+    /** [pattern] must already be a LIKE pattern with '\' as the escape character. */
+    @Query("SELECT * FROM files WHERE name LIKE :pattern ESCAPE '\\' $ORDER_BY LIMIT :limit")
+    fun search(pattern: String, sort: Int, limit: Int): Flow<List<FileEntity>>
+
+    @Query("SELECT * FROM files WHERE id = :id")
+    suspend fun byId(id: Long): FileEntity?
 }

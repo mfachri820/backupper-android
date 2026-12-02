@@ -4,6 +4,11 @@
 
     <!-- Common actions -->
     <string name="action_back">Back</string>
+    <string name="action_close">Close</string>
+    <string name="action_sort">Sort</string>
+    <string name="action_show_grid">Show as grid</string>
+    <string name="action_show_list">Show as list</string>
+    <string name="action_clear_search">Clear search</string>
 
     <!-- Bottom navigation -->
     <string name="nav_home">Home</string>
@@ -12,32 +17,83 @@
     <string name="nav_settings">Settings</string>
 
     <!-- Screen titles -->
-    <string name="screen_browse">Browse</string>
     <string name="screen_backup">Backup</string>
     <string name="screen_settings">Settings</string>
-    <string name="screen_onboarding">Welcome</string>
     <string name="screen_triage">Triage</string>
     <string name="screen_viewer">Viewer</string>
     <string name="screen_tray">Tray</string>
     <string name="screen_trash">Trash</string>
 
     <!-- Placeholder bodies (removed as each phase lands) -->
-    <string name="placeholder_browse">Browsing folders and file kinds arrives in Phase 1.</string>
     <string name="placeholder_backup">Pairing your SSD and one-tap backups arrive in Phase 4.</string>
     <string name="placeholder_settings">Settings fill in as features land.</string>
-    <string name="placeholder_onboarding">Permission setup arrives in Phase 1.</string>
     <string name="placeholder_triage">Swipe-card triage arrives in Phase 3.</string>
     <string name="placeholder_viewer">The file viewer arrives in Phase 3.</string>
     <string name="placeholder_tray">The Tray and Apply arrive in Phase 2.</string>
     <string name="placeholder_trash">Trash and restore arrive in Phase 2.</string>
 
+    <!-- Onboarding / permission gate -->
+    <string name="onboarding_title">Backupper needs access to your files</string>
+    <string name="onboarding_why">To find what takes up space, clean it up and back it up to your SSD, Backupper needs Android\'s \"All files access\".</string>
+    <string name="onboarding_points">• It reads your files to build a fast index of names, sizes and dates.\n• Nothing is deleted or moved until you review it and press Apply.\n• Deleted files go to Backupper\'s Trash first, so you can restore them.</string>
+    <string name="onboarding_privacy">Your files stay on your phone. Backupper never uploads file contents or thumbnails.</string>
+    <string name="onboarding_next_step">Tap the button, switch on \"Allow access to manage all files\", then come back.</string>
+    <string name="onboarding_grant">Allow all files access</string>
+
+    <!-- File kinds -->
+    <string name="kind_image">Images</string>
+    <string name="kind_video">Videos</string>
+    <string name="kind_audio">Audio</string>
+    <string name="kind_document">Documents</string>
+    <string name="kind_archive">Archives</string>
+    <string name="kind_apk">App installers</string>
+    <string name="kind_other">Other files</string>
+
+    <!-- Files and folders -->
+    <plurals name="files_count_size">
+        <item quantity="one">%1$s file · %2$s</item>
+        <item quantity="other">%1$s files · %2$s</item>
+    </plurals>
+    <string name="file_size_date">%1$s · %2$s</string>
+    <string name="internal_storage">Internal storage</string>
+    <string name="folder_empty">This folder has no files.</string>
+    <string name="kind_empty">No files of this kind.</string>
+    <string name="index_empty">No files indexed yet. Scanning starts automatically.</string>
+    <string name="details_folder">Folder: %1$s</string>
+    <string name="details_size">Size: %1$s</string>
+    <string name="details_modified">Modified: %1$s</string>
+    <string name="details_kind">Kind: %1$s</string>
+    <string name="details_dimensions">Dimensions: %1$d × %2$d</string>
+
+    <!-- Sorting -->
+    <string name="sort_date">Newest first</string>
+    <string name="sort_size">Largest first</string>
+    <string name="sort_name">Name</string>
+
+    <!-- Browse -->
+    <string name="tab_folders">Folders</string>
+    <string name="tab_kinds">Kinds</string>
+    <string name="search_hint">Search file names</string>
+    <string name="search_empty">No files match.</string>
+    <plurals name="search_result_count">
+        <item quantity="one">%1$s match</item>
+        <item quantity="other">%1$s matches</item>
+    </plurals>
+
     <!-- Home -->
     <string name="home_storage_title">Storage</string>
-    <plurals name="home_indexed_summary">
-        <item quantity="one">%1$d file indexed · %2$s</item>
-        <item quantity="other">%1$d files indexed · %2$s</item>
+    <string name="storage_used_of_total">%1$s used of %2$s</string>
+    <string name="storage_free">%1$s free</string>
+    <string name="storage_apps_system">Apps, system and other</string>
+    <plurals name="scan_running">
+        <item quantity="one">Indexing… %1$s file so far</item>
+        <item quantity="other">Indexing… %1$s files so far</item>
     </plurals>
-    <string name="home_storage_placeholder">Scanning and the storage overview arrive in Phase 1.</string>
+    <plurals name="scan_done">
+        <item quantity="one">Index up to date · %1$s file</item>
+        <item quantity="other">Index up to date · %1$s files</item>
+    </plurals>
+    <string name="scan_failed">Indexing stopped: %1$s. It will retry next time you open the app.</string>
     <string name="home_backup_title">Backup</string>
     <string name="home_backup_no_drive">Plug in your SSD · No backups yet</string>
     <string name="home_backup_now">Back up now</string>

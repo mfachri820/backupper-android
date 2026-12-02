@@ -14,6 +14,7 @@ import io.github.mfachri820.backupper.domain.FileKind
     tableName = "files",
     indices = [
         Index(value = ["volumeId", "relativePath"], unique = true),
+        Index(value = ["volumeId", "parentPath"]),
         Index(value = ["sizeBytes"]),
         Index(value = ["kind"]),
         Index(value = ["modifiedAt"]),
@@ -25,7 +26,10 @@ data class FileEntity(
 
     // Identity
     val volumeId: String,
+    /** Path relative to the volume root, '/'-separated, e.g. "DCIM/Camera/IMG_1.jpg". */
     val relativePath: String,
+    /** Folder part of [relativePath] ("" for files in the volume root), e.g. "DCIM/Camera". */
+    @ColumnInfo(defaultValue = "''") val parentPath: String,
     val name: String,
     val extension: String?,
     val mimeType: String?,
@@ -48,8 +52,32 @@ data class FileEntity(
     // Flags
     @ColumnInfo(defaultValue = "0") val isHidden: Boolean = false,
     @ColumnInfo(defaultValue = "0") val isLocked: Boolean = false,
+    /** MediaStore.IS_FAVORITE (starred in the gallery). */
+    @ColumnInfo(defaultValue = "0") val isFavorite: Boolean = false,
 
     // Bookkeeping
     val firstSeenAt: Long,
     val lastSeenScanId: Long,
+)
+
+/** The columns the incremental scanner needs to decide whether a file changed. */
+data class FileSnapshot(
+    val id: Long,
+    val relativePath: String,
+    val sizeBytes: Long,
+    val modifiedAt: Long,
+    val firstSeenAt: Long,
+    val isLocked: Boolean,
+)
+
+data class KindTotal(
+    val kind: FileKind,
+    val fileCount: Int,
+    val totalBytes: Long,
+)
+
+data class FolderTotal(
+    val name: String,
+    val fileCount: Int,
+    val totalBytes: Long,
 )
