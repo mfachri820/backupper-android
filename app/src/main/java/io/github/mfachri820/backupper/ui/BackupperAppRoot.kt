@@ -73,7 +73,7 @@ import io.github.mfachri820.backupper.ui.navigation.TrayRoute
 import io.github.mfachri820.backupper.ui.navigation.TriageRoute
 import io.github.mfachri820.backupper.ui.navigation.ViewerRoute
 import io.github.mfachri820.backupper.ui.onboarding.OnboardingScreen
-import io.github.mfachri820.backupper.ui.placeholder.PlaceholderScreen
+import io.github.mfachri820.backupper.ui.backup.BackupScreen
 
 @Composable
 fun BackupperAppRoot(appViewModel: AppViewModel = hiltViewModel()) {
@@ -87,12 +87,12 @@ fun BackupperAppRoot(appViewModel: AppViewModel = hiltViewModel()) {
     if (!hasAccess) {
         OnboardingScreen(onGrantClick = { AllFilesAccess.openSettings(context) })
     } else {
-        MainShell()
+        MainShell(appViewModel)
     }
 }
 
 @Composable
-private fun MainShell(shellViewModel: ShellViewModel = hiltViewModel()) {
+private fun MainShell(appViewModel: AppViewModel, shellViewModel: ShellViewModel = hiltViewModel()) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -100,6 +100,15 @@ private fun MainShell(shellViewModel: ShellViewModel = hiltViewModel()) {
     val traySummary by shellViewModel.traySummary.collectAsStateWithLifecycle()
     val onTrayScreen = currentDestination?.hasRoute(TrayRoute::class) == true
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(Unit) {
+        appViewModel.openBackup.collect {
+            navController.navigate(BackupRoute) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         // A newer message replaces the current one; each disappears after its own duration.
@@ -172,7 +181,7 @@ private fun MainShell(shellViewModel: ShellViewModel = hiltViewModel()) {
                 GroupScreen(onOpenFile = openFile, onTriage = openTriage, onBack = navController::navigateUp)
             }
             composable<BackupRoute> {
-                PlaceholderScreen(R.string.screen_backup, R.string.placeholder_backup)
+                BackupScreen(onBrowseDrive = {})
             }
             composable<SettingsRoute> {
                 SettingsScreen(onOpenTrash = { navController.navigate(TrashRoute) })

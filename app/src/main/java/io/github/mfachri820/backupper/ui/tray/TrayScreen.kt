@@ -53,6 +53,9 @@ import io.github.mfachri820.backupper.ui.files.FileThumbnail
 import io.github.mfachri820.backupper.ui.files.countAndSize
 import io.github.mfachri820.backupper.ui.files.formatCount
 import io.github.mfachri820.backupper.ui.selection.TrayBadge
+import io.github.mfachri820.backupper.ui.backup.BackupViewModel
+import io.github.mfachri820.backupper.backup.BackupStatus
+import androidx.compose.material3.OutlinedButton
 
 @StringRes
 fun TrayAction.titleRes(): Int = when (this) {
@@ -73,8 +76,14 @@ fun TrayAction.labelRes(): Int = when (this) {
 /** Tray review (brief 5.1): grouped by action, editable, with Apply at the bottom. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TrayScreen(onBack: () -> Unit, viewModel: TrayViewModel = hiltViewModel()) {
+fun TrayScreen(
+    onBack: () -> Unit,
+    viewModel: TrayViewModel = hiltViewModel(),
+    backupViewModel: BackupViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val backup by backupViewModel.uiState.collectAsStateWithLifecycle()
+    val drive = backup.drives.connectedDrive
     var confirm by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
@@ -121,6 +130,9 @@ fun TrayScreen(onBack: () -> Unit, viewModel: TrayViewModel = hiltViewModel()) {
             summary = state.summary,
             applying = state.applying,
             onApply = { confirm = true },
+            driveLabel = drive?.drive?.label,
+            backupRunning = backup.status is BackupStatus.Running,
+            onSendToSsd = { drive?.let { backupViewModel.sendTrayToSsd(it.drive.driveId) } },
         )
     }
 
@@ -211,8 +223,16 @@ private fun TrayRow(entry: TrayEntry, onChangeAction: (TrayAction) -> Unit, onRe
 }
 
 @Composable
-private fun ApplyBar(summary: TraySummary, applying: Boolean, onApply: () -> Unit) {
+private fun ApplyBar(
+    summary: TraySummary,
+    applying: Boolean,
+    onApply: () -> Unit,
+    driveLabel: String?,
+    backupRunning: Boolean,
+    onSendToSsd: () -> Unit,
+) {
     val deleteCount = summary.countOf(TrayAction.DELETE)
+    val ssdCount = summary.countOf(TrayAction.COPY_TO_SSD) + summary.countOf(TrayAction.MOVE_TO_SSD)
     Surface(tonalElevation = 3.dp) {
         Column(
             Modifier
@@ -225,6 +245,23 @@ private fun ApplyBar(summary: TraySummary, applying: Boolean, onApply: () -> Uni
                 stringResource(R.string.tray_to_free, ByteFormat.format(summary.bytesToFree)),
                 style = MaterialTheme.typography.titleMedium,
             )
+            if (ssdCount > 0) {
+                OutlinedButton(
+                    onClick = onSendToSsd,
+                    enabled = driveLabel != null && !backupRunning,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        if (driveLabel == null) {
+                            stringResource(R.string.tray_ssd_plug_in)
+                        } else {
+                            pluralStringResource(R.plurals.tray_send_to_drive, ssdCount, formatCount(ssdCount), driveLabel)
+                        },
+                    )
+                }
+            }
             Button(
                 onClick = onApply,
                 enabled = deleteCount > 0 && !applying,

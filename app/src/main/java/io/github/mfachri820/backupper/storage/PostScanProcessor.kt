@@ -38,6 +38,7 @@ enum class AnalysisStage { DUPLICATES, CLASSIFYING }
 class PostScanProcessor @Inject constructor(
     private val analysisDao: AnalysisDao,
     private val verdictDao: VerdictDao,
+    private val backupDao: io.github.mfachri820.backupper.data.db.BackupDao,
     private val settings: SettingsRepository,
     private val classifierProvider: Provider<ImportanceClassifier>,
     @IoDispatcher private val io: CoroutineDispatcher,
@@ -86,6 +87,10 @@ class PostScanProcessor @Inject constructor(
         val engineVersion = classifier.engineVersion
         val files = analysisDao.allFiles(Volumes.PRIMARY)
         val cached = verdictDao.keys().associateBy { it.fileId }
+        val backedUp = backupDao.backedUpIds().toHashSet()
+        // Backup status is part of the cache key: a file that gets backed up must be re-scored
+        // (the "not backed up" safety override no longer applies).
+        fun versionFor(id: Long) = if (id in backedUp) "$engineVersion+bk" else engineVersion
 
         // Duplicate context: which hashes have several copies, and which copy is each group's keeper.
         val duplicateGroups = files.filter { it.fullHash != null }.groupBy { it.fullHash!! }.filterValues { it.size > 1 }
@@ -95,7 +100,7 @@ class PostScanProcessor @Inject constructor(
         val keywords = s.keywords.map { it.lowercase() }
         val todo = files.filter { f ->
             val c = cached[f.id]
-            c == null || c.fileSize != f.sizeBytes || c.fileModifiedAt != f.modifiedAt || c.engineVersion != engineVersion
+            c == null || c.fileSize != f.sizeBytes || c.fileModifiedAt != f.modifiedAt || c.engineVersion != versionFor(f.id)
         }
         val batch = ArrayList<VerdictEntity>(BATCH)
         todo.forEachIndexed { i, f ->
@@ -103,7 +108,7 @@ class PostScanProcessor @Inject constructor(
                 coroutineContext.ensureActive()
                 progress(AnalysisStage.CLASSIFYING, i, todo.size)
             }
-            val features = featuresOf(f, now, keywords, duplicateGroups, keepers)
+            val features = featuresOf(f, now, keywords, duplicateGroups, keepers).copy(isBackedUp = f.id in backedUp)
             val v = classifier.classify(features)
             batch += VerdictEntity(
                 fileId = f.id,
@@ -113,7 +118,7 @@ class PostScanProcessor @Inject constructor(
                 confidence = v.confidence,
                 reasons = Reason.encodeAll(v.reasons),
                 source = v.source,
-                engineVersion = v.engineVersion,
+                engineVersion = versionFor(f.id),
                 fileSize = f.sizeBytes,
                 fileModifiedAt = f.modifiedAt,
                 computedAt = now,

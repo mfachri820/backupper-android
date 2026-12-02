@@ -79,6 +79,8 @@ class SmartGroupRepository @Inject constructor(
             SmartGroup.MESSENGER_SENT -> "$MESSENGER AND $SENT" to emptyArray<Any>()
             SmartGroup.JUNK_FILES -> "(f.sizeBytes = 0 OR f.extension IN ('tmp', 'temp', 'part', 'crdownload', 'partial') OR f.name LIKE '~\$%')" to emptyArray<Any>()
             SmartGroup.LIKELY_JUNK -> "EXISTS (SELECT 1 FROM verdicts v WHERE v.fileId = f.id AND v.label = 'JUNK')" to emptyArray<Any>()
+            SmartGroup.BACKED_UP -> "EXISTS (SELECT 1 FROM manifest m WHERE m.sourceVolumeId = f.volumeId AND m.sourcePath = f.relativePath " +
+                "AND m.sizeBytes = f.sizeBytes AND m.modifiedAt = f.modifiedAt)" to emptyArray<Any>()
         }
     }
 

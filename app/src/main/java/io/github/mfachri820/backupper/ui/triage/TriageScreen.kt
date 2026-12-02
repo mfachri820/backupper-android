@@ -175,6 +175,7 @@ private fun CardStack(
             item = current,
             verdict = state.verdict,
             duplicateCount = state.duplicateCount,
+            backedUp = current.files.all { it.id in state.backedUp },
             playVideo = true,
             onToggleKeeper = onToggleKeeper,
             hint = dragDirection?.let { state.mapping.decisionFor(it) },
@@ -233,6 +234,7 @@ private fun TriageCard(
     onToggleKeeper: (Long) -> Unit,
     modifier: Modifier = Modifier,
     hint: TriageDecision? = null,
+    backedUp: Boolean = false,
 ) {
     Card(
         modifier = modifier,
@@ -259,6 +261,9 @@ private fun TriageCard(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(item.file.parentPath.ifEmpty { "/" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (backedUp) {
+                        Text(stringResource(R.string.backed_up), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    }
                     if (duplicateCount > 0) {
                         Text(
                             pluralStringResource(R.plurals.duplicate_count, duplicateCount, duplicateCount),

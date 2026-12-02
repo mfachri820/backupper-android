@@ -40,4 +40,7 @@ object DatabaseModule {
 
     @Provides
     fun provideAnalysisDao(db: AppDatabase): AnalysisDao = db.analysisDao()
+
+    @Provides
+    fun provideBackupDao(db: AppDatabase): io.github.mfachri820.backupper.data.db.BackupDao = db.backupDao()
 }

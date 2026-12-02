@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -26,6 +28,11 @@ data class AppSettings(
     val keywords: List<String> = DEFAULT_KEYWORDS,
     val keeperRule: KeeperRule = KeeperRule.PREFER_CAMERA,
     val swipeMapping: SwipeMapping = SwipeMapping.DEFAULT,
+    val backupSources: Set<BackupSource> = BackupSource.DEFAULT,
+    /** Move mode: send phone copies to Backupper's Trash instead of deleting them (brief 7.3 step 10). */
+    val moveToTrash: Boolean = false,
+    /** Copy mode: re-hash every copied file instead of a size check plus a sample. */
+    val fullVerify: Boolean = false,
 ) {
     val largeFileBytes: Long get() = largeFileMb.toLong() * 1_000_000
 
@@ -42,6 +49,30 @@ data class AppSettings(
     }
 }
 
+/** Folders a backup covers (brief 7.2 "Sources"). Custom folders come with Plans in Phase 6. */
+enum class BackupSource(val prefixes: List<String>) {
+    CAMERA(listOf("DCIM")),
+    PICTURES(listOf("Pictures")),
+    DOCUMENTS(listOf("Documents")),
+    DOWNLOAD(listOf("Download")),
+    MOVIES(listOf("Movies")),
+    MUSIC(listOf("Music", "Recordings")),
+    MESSENGER(
+        listOf(
+            "Android/media/com.whatsapp/WhatsApp/Media",
+            "Android/media/com.whatsapp.w4b/WhatsApp Business/Media",
+            "WhatsApp/Media",
+            "Telegram",
+            "Android/media/org.telegram.messenger/Telegram",
+        ),
+    ),
+    ;
+
+    companion object {
+        val DEFAULT = setOf(CAMERA, PICTURES, DOCUMENTS, DOWNLOAD, MOVIES, MUSIC, MESSENGER)
+    }
+}
+
 /** User preferences (brief section 8: Settings). */
 @Singleton
 class SettingsRepository @Inject constructor(
@@ -53,6 +84,11 @@ class SettingsRepository @Inject constructor(
         val KEYWORDS = stringPreferencesKey("keywords")
         val KEEPER_RULE = stringPreferencesKey("keeper_rule")
         val SWIPE_MAPPING = stringPreferencesKey("swipe_mapping")
+        val BACKUP_SOURCES = stringPreferencesKey("backup_sources")
+        val MOVE_TO_TRASH = booleanPreferencesKey("move_to_trash")
+        val FULL_VERIFY = booleanPreferencesKey("full_verify")
+        val DEVICE_ID = stringPreferencesKey("device_id")
+        val LAST_SPEED = longPreferencesKey("last_backup_speed_bps")
     }
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map { p ->
@@ -62,6 +98,10 @@ class SettingsRepository @Inject constructor(
             keywords = p[Keys.KEYWORDS]?.split('\n')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: AppSettings.DEFAULT_KEYWORDS,
             keeperRule = p[Keys.KEEPER_RULE]?.let { name -> KeeperRule.entries.firstOrNull { it.name == name } } ?: KeeperRule.PREFER_CAMERA,
             swipeMapping = p[Keys.SWIPE_MAPPING]?.let(SwipeMapping::decode) ?: SwipeMapping.DEFAULT,
+            backupSources = p[Keys.BACKUP_SOURCES]?.split(',')?.mapNotNull { n -> BackupSource.entries.firstOrNull { it.name == n } }?.toSet()
+                ?: BackupSource.DEFAULT,
+            moveToTrash = p[Keys.MOVE_TO_TRASH] ?: false,
+            fullVerify = p[Keys.FULL_VERIFY] ?: false,
         )
     }
 
@@ -75,6 +115,21 @@ class SettingsRepository @Inject constructor(
         val current = it[Keys.SWIPE_MAPPING]?.let(SwipeMapping::decode) ?: SwipeMapping.DEFAULT
         it[Keys.SWIPE_MAPPING] = current.with(direction, decision).encode()
     }
+
+    suspend fun setBackupSources(sources: Set<BackupSource>) = edit { it[Keys.BACKUP_SOURCES] = sources.joinToString(",") { s -> s.name } }
+    suspend fun setMoveToTrash(value: Boolean) = edit { it[Keys.MOVE_TO_TRASH] = value }
+    suspend fun setFullVerify(value: Boolean) = edit { it[Keys.FULL_VERIFY] = value }
+
+    /** Stable random id for this phone, stored in the manifest (brief 7.3 step 5). */
+    suspend fun deviceId(): String {
+        context.settingsStore.data.first()[Keys.DEVICE_ID]?.let { return it }
+        val id = java.util.UUID.randomUUID().toString()
+        edit { it[Keys.DEVICE_ID] = id }
+        return id
+    }
+
+    suspend fun lastBackupSpeed(): Long? = context.settingsStore.data.first()[Keys.LAST_SPEED]
+    suspend fun setLastBackupSpeed(bytesPerSecond: Long) = edit { it[Keys.LAST_SPEED] = bytesPerSecond }
 
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.settingsStore.edit { block(it) }

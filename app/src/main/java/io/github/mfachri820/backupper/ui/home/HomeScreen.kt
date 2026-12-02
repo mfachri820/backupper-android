@@ -37,6 +37,8 @@ import io.github.mfachri820.backupper.storage.ScanState
 import io.github.mfachri820.backupper.ui.files.countAndSize
 import io.github.mfachri820.backupper.ui.files.formatCount
 import io.github.mfachri820.backupper.ui.files.labelRes
+import io.github.mfachri820.backupper.ui.backup.HomeBackupCard
+import io.github.mfachri820.backupper.ui.navigation.BackupRoute
 import io.github.mfachri820.backupper.ui.navigation.TrashRoute
 import io.github.mfachri820.backupper.domain.FileSource
 import io.github.mfachri820.backupper.storage.AnalysisStage
@@ -78,20 +80,7 @@ private fun HomeContent(
             Text(text = stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
         }
         item { StorageCard(state, onOpenKind) }
-        item {
-            SectionCard(title = R.string.home_backup_title) {
-                Text(text = stringResource(R.string.home_backup_no_drive), style = MaterialTheme.typography.bodyMedium)
-                Button(
-                    onClick = {},
-                    enabled = false,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp),
-                ) {
-                    Text(stringResource(R.string.home_backup_now))
-                }
-            }
-        }
+        item { HomeBackupCard(onOpenBackup = { onNavigate(BackupRoute) }) }
         if (state.trash.itemCount > 0) {
             item {
                 SectionCard(title = R.string.screen_trash) {

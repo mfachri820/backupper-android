@@ -10,8 +10,16 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * (never fallbackToDestructiveMigration): the Tray and the Trash restore index live here.
  */
 @Database(
-    entities = [FileEntity::class, TrayItemEntity::class, TrashItemEntity::class, VerdictEntity::class],
-    version = 4,
+    entities = [
+        FileEntity::class,
+        TrayItemEntity::class,
+        TrashItemEntity::class,
+        VerdictEntity::class,
+        DriveEntity::class,
+        ManifestRecordEntity::class,
+        BackupRunEntity::class,
+    ],
+    version = 5,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -20,6 +28,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun trashDao(): TrashDao
     abstract fun verdictDao(): VerdictDao
     abstract fun analysisDao(): AnalysisDao
+    abstract fun backupDao(): BackupDao
 
     companion object {
         const val NAME = "backupper.db"
@@ -104,6 +113,67 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        /** v5 (Phase 4): paired drives, backup manifest mirror, run history. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `drives` (
+                        `driveId` TEXT NOT NULL,
+                        `volumeUuid` TEXT,
+                        `label` TEXT NOT NULL,
+                        `treeUri` TEXT,
+                        `deviceFolder` TEXT NOT NULL,
+                        `pairedAt` INTEGER NOT NULL,
+                        `lastBackupAt` INTEGER,
+                        PRIMARY KEY(`driveId`)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `manifest` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `driveId` TEXT NOT NULL,
+                        `sourceVolumeId` TEXT NOT NULL,
+                        `sourcePath` TEXT NOT NULL,
+                        `destPath` TEXT NOT NULL,
+                        `sizeBytes` INTEGER NOT NULL,
+                        `modifiedAt` INTEGER NOT NULL,
+                        `hash` TEXT NOT NULL,
+                        `backedUpAt` INTEGER NOT NULL,
+                        `deviceId` TEXT NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_manifest_driveId_sourceVolumeId_sourcePath` ON `manifest` (`driveId`, `sourceVolumeId`, `sourcePath`)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_manifest_sourceVolumeId_sourcePath` ON `manifest` (`sourceVolumeId`, `sourcePath`)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `backup_runs` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `driveId` TEXT NOT NULL,
+                        `mode` TEXT NOT NULL,
+                        `startedAt` INTEGER NOT NULL,
+                        `finishedAt` INTEGER,
+                        `outcome` TEXT,
+                        `totalItems` INTEGER NOT NULL,
+                        `copied` INTEGER NOT NULL,
+                        `copiedBytes` INTEGER NOT NULL,
+                        `skipped` INTEGER NOT NULL,
+                        `verified` INTEGER NOT NULL,
+                        `removed` INTEGER NOT NULL,
+                        `failed` INTEGER NOT NULL,
+                        `failures` TEXT NOT NULL,
+                        `durationMs` INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
     }
 }

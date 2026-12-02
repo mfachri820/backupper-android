@@ -161,6 +161,7 @@ private fun FileListScreen(
                 modifier = modifier,
                 emptyText = emptyText,
                 onOpen = { file -> onOpenFile(viewModel.source, file.id) },
+                backedUpIds = state.backedUp,
             )
         }
     }

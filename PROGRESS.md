@@ -5,8 +5,8 @@
 | 0 · Setup | ✅ CI green |
 | 1 · Index and browse | ✅ CI green |
 | 2 · Selection, Tray and Trash | ✅ CI green |
-| 3 · Smart groups and triage | 🔄 Code complete, CI pending |
-| 4 · SSD backup | ⏳ |
+| 3 · Smart groups and triage | ✅ CI green |
+| 4 · SSD backup | 🔄 Code complete, CI pending |
 | 5 · Jev | ⏳ |
 | 6 · Polish | ⏳ |
 
@@ -35,6 +35,10 @@
 | 2026-12-02 | Hashes use SHA-256 (platform MessageDigest) | No extra dependency; hardware-accelerated on ARMv8. xxHash would need a library. |
 | 2026-12-02 | Triage "↑ SSD" stages **Move to SSD** | Triage is about freeing space; Move only runs after a hash-verified copy (Phase 4). |
 | 2026-12-02 | Decide-later inbox = Tray items marked Later + unreviewed UNSURE files | No separate table; the Tray already persists "Later" decisions. |
+| 2026-12-02 | Manifest lives in Room during a run and is exported to `/Backupper/.backupper/manifest.db` after it | SQLite can't open SAF documents; exporting a finished file works for both the fast path and SAF, and the phone copy is the checkpoint. |
+| 2026-12-02 | Background drive connection → notification with "Back up now" that opens the app | Android 12+ blocks starting foreground services from the background; a notification tap is allowed. |
+| 2026-12-02 | FAT32 detected from /proc/mounts (vfat → 4 GiB limit) | No public API exposes the filesystem type; unknown filesystems get no limit and a write error is reported per file. |
+| 2026-12-02 | Plans (keep recent N days, custom folders) and drive browse/restore deferred to Phase 6 | As the brief's phase table says; Phase 4 has one plan: chosen source folders, Copy mode. |
 | 2026-12-02 | Empty folders and Similar/burst photos are not in Phase 3 groups | Empty folders need a directory pass; similar photos are scheduled for Phase 6 in the brief. |
 
 Library versions (checked 2026-12-02): see `gradle/libs.versions.toml`.
@@ -116,3 +120,31 @@ Keep/Delete/Later/SSD, "Open with", settings for thresholds, keeper rule, keywor
 - [ ] Decide later card on Home shows files you swiped down plus "Unsure" files.
 - [ ] Tap a photo outside selection mode: the viewer opens; swipe between photos; Keep/Delete/Later/SSD work.
 - [ ] Settings › Triage gestures: swap left/right; triage follows the new mapping.
+
+## Phase 4 · SSD backup
+
+**Done:** `BackupTarget` abstraction with a java.io fast path and a SAF fallback, guarded so nothing outside
+`/Backupper/` can be written or deleted; pairing (SAF grant on the volume root, `drive.json` with a drive ID,
+volume UUID); multiple drives; incremental engine (manifest diff, `.part` + SHA-256 while reading + fsync +
+rename, keep-both collisions, verification, FAT name sanitising, FAT32 size limit, free-space check, resume,
+leftover `.part` cleanup, reader/writer pipeline); Move mode removes phone copies only after a full-hash check
+(delete, or Trash if chosen); manifest mirrored in Room and exported to the drive; WorkManager dataSync
+foreground worker with progress, MB/s, ETA, Pause/Cancel; reports and history; "Back up now" notification
+when a paired drive is plugged in; Send-to-SSD from the Tray; "Backed up ✓" badges; "Already backed up"
+group; backup status feeds the importance rules.
+
+Engine tests (JVM, against a temp folder): copy + manifest, incremental, keep-both, adopt identical, Move
+removes only verified, corrupted copy blocks Move, unplug mid-file → interrupted → resume, FAT32 limit,
+full disk, name sanitising, guard outside /Backupper/.
+
+### Phone test checklist (Phase 4) — use test files first!
+- [ ] Plug in the SSD: Backup tab shows "New drive detected: … Use as backup drive?". Pair it (choose the drive's top folder).
+- [ ] The drive now has `/Backupper/.backupper/drive.json`.
+- [ ] "Back up now · N new files · X GB · ~M min" starts a backup; the notification shows progress, MB/s, ETA.
+- [ ] A 20 GB first backup completes; the report shows copied/verified/failed and average speed.
+- [ ] Run again: "Everything is backed up" (or only the new files).
+- [ ] Unplug mid-copy: "Backup paused · reconnect the drive to resume"; reconnect and back up again: it finishes; no `.part` files remain.
+- [ ] Photos show the "Backed up ✓" badge; Home shows an "Already backed up" group.
+- [ ] Tray: stage a few **test** files as Move to SSD, "Send to …": they appear on the drive and disappear from the phone.
+- [ ] Close the app, unplug and replug the drive: a "… connected · Back up now" notification appears; its action starts the backup.
+- [ ] After a backup: "Open storage settings to eject" opens Settings.

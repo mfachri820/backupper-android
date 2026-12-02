@@ -106,6 +106,7 @@ fun SmartGroup.titleRes(): Int = when (this) {
     SmartGroup.MESSENGER_SENT -> R.string.group_messenger_sent
     SmartGroup.JUNK_FILES -> R.string.group_junk_files
     SmartGroup.LIKELY_JUNK -> R.string.group_likely_junk
+    SmartGroup.BACKED_UP -> R.string.group_backed_up
 }
 
 fun SmartGroup.descriptionRes(): Int = when (this) {
@@ -119,4 +120,5 @@ fun SmartGroup.descriptionRes(): Int = when (this) {
     SmartGroup.MESSENGER_SENT -> R.string.group_messenger_sent_desc
     SmartGroup.JUNK_FILES -> R.string.group_junk_files_desc
     SmartGroup.LIKELY_JUNK -> R.string.group_likely_junk_desc
+    SmartGroup.BACKED_UP -> R.string.group_backed_up_desc
 }

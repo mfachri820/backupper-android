@@ -6,7 +6,10 @@
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
-    <!-- Notification and foreground-service permissions arrive with backups (Phase 4). -->
+    <!-- Backups: progress notification and a dataSync foreground service (brief 7.3 step 7). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application
         android:name=".BackupperApp"
@@ -41,8 +44,29 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- WorkManager's foreground service runs backups as dataSync. -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
+        <receiver
+            android:name=".backup.BackupActionReceiver"
+            android:exported="false" />
+
+        <!-- A paired drive was plugged in: offer "Back up now" (brief 7.2). -->
+        <receiver
+            android:name=".backup.DriveMountedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_MOUNTED" />
+                <data android:scheme="file" />
+            </intent-filter>
+        </receiver>
+
         <activity
             android:name=".MainActivity"
+            android:launchMode="singleTop"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

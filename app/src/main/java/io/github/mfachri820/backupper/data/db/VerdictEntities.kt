@@ -115,10 +115,10 @@ interface AnalysisDao {
     @Query("UPDATE files SET reviewedAt = :at WHERE id IN (:ids)")
     suspend fun setReviewed(ids: List<Long>, at: Long?)
 
-    @RawQuery(observedEntities = [FileEntity::class, TrayItemEntity::class, VerdictEntity::class])
+    @RawQuery(observedEntities = [FileEntity::class, TrayItemEntity::class, VerdictEntity::class, ManifestRecordEntity::class])
     fun observeFiles(query: SupportSQLiteQuery): Flow<List<FileEntity>>
 
-    @RawQuery(observedEntities = [FileEntity::class, TrayItemEntity::class, VerdictEntity::class])
+    @RawQuery(observedEntities = [FileEntity::class, TrayItemEntity::class, VerdictEntity::class, ManifestRecordEntity::class])
     fun observeTotal(query: SupportSQLiteQuery): Flow<GroupTotal>
 
     @RawQuery

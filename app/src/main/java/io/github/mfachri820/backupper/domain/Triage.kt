@@ -105,4 +105,6 @@ enum class SmartGroup {
     MESSENGER_SENT,
     JUNK_FILES,
     LIKELY_JUNK,
+    /** Already on a backup drive (same size and date): safe to free (brief 5.4). */
+    BACKED_UP,
 }

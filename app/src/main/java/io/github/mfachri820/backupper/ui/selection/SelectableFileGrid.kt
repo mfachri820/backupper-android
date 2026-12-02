@@ -115,6 +115,7 @@ fun SelectableFileGrid(
     emptyText: String? = null,
     /** Tap outside selection mode. Null shows the details dialog instead. */
     onOpen: ((FileEntity) -> Unit)? = null,
+    backedUpIds: Set<Long> = emptySet(),
     gridState: LazyGridState = rememberLazyGridState(),
 ) {
     var details by remember { mutableStateOf<FileEntity?>(null) }
@@ -274,8 +275,8 @@ fun SelectableFileGrid(
                             }
                         }
                         when (layout) {
-                            FileLayout.GRID -> SelectableCell(file, selection.active, isSelected, trayActions[file.id], onClick)
-                            FileLayout.LIST -> SelectableRow(file, selection.active, isSelected, trayActions[file.id], onClick)
+                            FileLayout.GRID -> SelectableCell(file, selection.active, isSelected, trayActions[file.id], file.id in backedUpIds, onClick)
+                            FileLayout.LIST -> SelectableRow(file, selection.active, isSelected, trayActions[file.id], file.id in backedUpIds, onClick)
                         }
                     }
                 }
@@ -389,7 +390,7 @@ fun TrayBadge(action: TrayAction, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SelectableCell(file: FileEntity, active: Boolean, selected: Boolean, trayAction: TrayAction?, onClick: () -> Unit) {
+private fun SelectableCell(file: FileEntity, active: Boolean, selected: Boolean, trayAction: TrayAction?, backedUp: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .padding(2.dp)
@@ -420,11 +421,14 @@ private fun SelectableCell(file: FileEntity, active: Boolean, selected: Boolean,
         if (trayAction != null) {
             TrayBadge(trayAction, Modifier.padding(6.dp).align(Alignment.TopEnd))
         }
+        if (backedUp) {
+            BackedUpBadge(Modifier.padding(6.dp).align(Alignment.BottomEnd))
+        }
     }
 }
 
 @Composable
-private fun SelectableRow(file: FileEntity, active: Boolean, selected: Boolean, trayAction: TrayAction?, onClick: () -> Unit) {
+private fun SelectableRow(file: FileEntity, active: Boolean, selected: Boolean, trayAction: TrayAction?, backedUp: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -445,8 +449,24 @@ private fun SelectableRow(file: FileEntity, active: Boolean, selected: Boolean, 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (backedUp) BackedUpBadge()
         if (trayAction != null) TrayBadge(trayAction)
     }
+}
+
+/** "Backed up ✓" (brief 5.3): the file has an up-to-date copy on a backup drive. */
+@Composable
+fun BackedUpBadge(modifier: Modifier = Modifier) {
+    Icon(
+        painterResource(R.drawable.ic_check),
+        contentDescription = stringResource(R.string.backed_up),
+        tint = MaterialTheme.colorScheme.onPrimary,
+        modifier = modifier
+            .size(20.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.85f))
+            .padding(3.dp),
+    )
 }
 
 /** Full-size preview shown while a finger is held on an item in selection mode. */

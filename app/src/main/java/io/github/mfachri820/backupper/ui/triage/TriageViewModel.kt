@@ -61,6 +61,7 @@ data class TriageUiState(
     val mapping: SwipeMapping = SwipeMapping.DEFAULT,
     val verdict: VerdictEntity? = null,
     val duplicateCount: Int = 0,
+    val backedUp: Set<Long> = emptySet(),
 ) {
     val current: TriageItem? get() = items.getOrNull(index)
     val next: TriageItem? get() = items.getOrNull(index + 1)
@@ -77,6 +78,7 @@ class TriageViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val verdictDao: VerdictDao,
     private val analysisDao: AnalysisDao,
+    backedUpRepository: io.github.mfachri820.backupper.data.BackedUpRepository,
 ) : ViewModel() {
 
     val source: FileSource = FileSource.decode(savedStateHandle.toRoute<TriageRoute>().source)
@@ -99,8 +101,8 @@ class TriageViewModel @Inject constructor(
             }
         }
 
-    val uiState: StateFlow<TriageUiState> = combine(core, details, settings.settings) { c, d, s ->
-        c.copy(verdict = d.first, duplicateCount = d.second, mapping = s.swipeMapping)
+    val uiState: StateFlow<TriageUiState> = combine(core, details, settings.settings, backedUpRepository.observeIds()) { c, d, s, bk ->
+        c.copy(verdict = d.first, duplicateCount = d.second, mapping = s.swipeMapping, backedUp = bk)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TriageUiState())
 
     init {

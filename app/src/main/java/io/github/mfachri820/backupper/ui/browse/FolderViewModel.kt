@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.mfachri820.backupper.data.BackedUpRepository
 import io.github.mfachri820.backupper.data.FileIndexRepository
 import io.github.mfachri820.backupper.data.MessageBus
 import io.github.mfachri820.backupper.data.Strings
@@ -49,6 +50,7 @@ data class FileListUiState(
     val layout: FileLayout = FileLayout.LIST,
     val selection: SelectionState = SelectionState(),
     val trayActions: Map<Long, TrayAction> = emptyMap(),
+    val backedUp: Set<Long> = emptySet(),
 )
 
 private data class ListContent(
@@ -66,8 +68,10 @@ abstract class FileListViewModel(
     tray: TrayRepository,
     messages: MessageBus,
     strings: Strings,
+    backedUpRepository: BackedUpRepository,
 ) : ViewModel() {
     protected val sort = MutableStateFlow(initialSort)
+    private val backedUp = backedUpRepository.observeIds()
     protected val layout = MutableStateFlow(initialLayout)
     val selection = SelectionController(viewModelScope, tray, messages, strings)
     private val trayActions = tray.observeActions()
@@ -83,8 +87,9 @@ abstract class FileListViewModel(
         val content = combine(folders(), sort.flatMapLatest { files(it) }, sort, layout) { folders, files, sort, layout ->
             ListContent(folders, files, sort, layout)
         }
-        combine(content, selection.state, trayActions) { c, sel, actions ->
+        combine(content, selection.state, trayActions, backedUp) { c, sel, actions, bk ->
             FileListUiState(
+                backedUp = bk,
                 loading = false,
                 folders = c.folders,
                 files = c.files,
@@ -115,7 +120,8 @@ class FolderViewModel @Inject constructor(
     tray: TrayRepository,
     messages: MessageBus,
     strings: Strings,
-) : FileListViewModel(FileSort.DATE, FileLayout.LIST, repository, tray, messages, strings) {
+    backedUp: BackedUpRepository,
+) : FileListViewModel(FileSort.DATE, FileLayout.LIST, repository, tray, messages, strings, backedUp) {
 
     val path: String = savedStateHandle.toRoute<FolderRoute>().path
     override val source: FileSource = FileSource.Folder(path)
@@ -131,6 +137,7 @@ class KindViewModel @Inject constructor(
     tray: TrayRepository,
     messages: MessageBus,
     strings: Strings,
+    backedUp: BackedUpRepository,
 ) : FileListViewModel(
     FileSort.DATE,
     kindLayout(savedStateHandle.toRoute<KindRoute>().kind),
@@ -138,6 +145,7 @@ class KindViewModel @Inject constructor(
     tray,
     messages,
     strings,
+    backedUp,
 ) {
     val kind: FileKind = FileKind.valueOf(savedStateHandle.toRoute<KindRoute>().kind)
     override val source: FileSource = FileSource.Kind(kind)
@@ -156,6 +164,7 @@ class GroupViewModel @Inject constructor(
     tray: TrayRepository,
     messages: MessageBus,
     strings: Strings,
+    backedUp: BackedUpRepository,
 ) : FileListViewModel(
     resolver.defaultSort(FileSource.decode(savedStateHandle.toRoute<GroupRoute>().source)),
     groupLayout(FileSource.decode(savedStateHandle.toRoute<GroupRoute>().source)),
@@ -163,6 +172,7 @@ class GroupViewModel @Inject constructor(
     tray,
     messages,
     strings,
+    backedUp,
 ) {
     override val source: FileSource = FileSource.decode(savedStateHandle.toRoute<GroupRoute>().source)
 
@@ -190,7 +200,7 @@ class GroupViewModel @Inject constructor(
 
 private fun groupLayout(source: FileSource): FileLayout = when (source) {
     is FileSource.Group -> when (source.group) {
-        SmartGroup.SCREENSHOTS, SmartGroup.MESSENGER_RECEIVED, SmartGroup.MESSENGER_SENT, SmartGroup.BIG_VIDEOS -> FileLayout.GRID
+        SmartGroup.SCREENSHOTS, SmartGroup.MESSENGER_RECEIVED, SmartGroup.MESSENGER_SENT, SmartGroup.BIG_VIDEOS, SmartGroup.BACKED_UP -> FileLayout.GRID
         else -> FileLayout.LIST
     }
     else -> FileLayout.LIST
