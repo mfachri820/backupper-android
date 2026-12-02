@@ -184,10 +184,17 @@ fun FileGridCell(file: FileEntity, onClick: () -> Unit) {
 }
 
 @Composable
-fun FileDetailsDialog(file: FileEntity, onDismiss: () -> Unit) {
+fun FileDetailsDialog(file: FileEntity, onToggleLock: (() -> Unit)?, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
+        dismissButton = {
+            if (onToggleLock != null) {
+                TextButton(onClick = onToggleLock) {
+                    Text(stringResource(if (file.isLocked) R.string.action_unlock else R.string.action_lock))
+                }
+            }
+        },
         title = { Text(file.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -197,6 +204,9 @@ fun FileDetailsDialog(file: FileEntity, onDismiss: () -> Unit) {
                 Text(stringResource(R.string.details_kind, stringResource(file.kind.labelRes())))
                 if (file.width != null && file.height != null) {
                     Text(stringResource(R.string.details_dimensions, file.width, file.height))
+                }
+                if (file.isLocked) {
+                    Text(stringResource(R.string.details_locked), color = MaterialTheme.colorScheme.primary)
                 }
             }
         },

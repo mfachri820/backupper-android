@@ -7,6 +7,8 @@ import io.github.mfachri820.backupper.data.DeviceStorage
 import io.github.mfachri820.backupper.data.FileIndexRepository
 import io.github.mfachri820.backupper.data.StorageRepository
 import io.github.mfachri820.backupper.data.db.KindTotal
+import io.github.mfachri820.backupper.data.db.TrashDao
+import io.github.mfachri820.backupper.data.db.TrashTotal
 import io.github.mfachri820.backupper.storage.FileScanner
 import io.github.mfachri820.backupper.storage.ScanState
 import javax.inject.Inject
@@ -26,6 +28,7 @@ data class HomeUiState(
     val indexedBytes: Long = 0,
     val kindTotals: List<KindTotal> = emptyList(),
     val scan: ScanState = ScanState.Idle,
+    val trash: TrashTotal = TrashTotal(0, 0),
 )
 
 @HiltViewModel
@@ -33,6 +36,7 @@ class HomeViewModel @Inject constructor(
     fileIndexRepository: FileIndexRepository,
     private val storageRepository: StorageRepository,
     scanner: FileScanner,
+    trashDao: TrashDao,
 ) : ViewModel() {
 
     private val storage = MutableStateFlow<DeviceStorage?>(null)
@@ -42,13 +46,15 @@ class HomeViewModel @Inject constructor(
         fileIndexRepository.observeSummary(),
         fileIndexRepository.observeKindTotals(),
         scanner.state,
-    ) { storage, summary, kinds, scan ->
+        trashDao.observeTotal(),
+    ) { storage, summary, kinds, scan, trash ->
         HomeUiState(
             storage = storage,
             indexedFiles = summary.fileCount,
             indexedBytes = summary.totalBytes,
             kindTotals = kinds,
             scan = scan,
+            trash = trash,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 

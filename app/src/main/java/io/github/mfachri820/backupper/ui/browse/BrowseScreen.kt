@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -31,13 +30,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mfachri820.backupper.R
-import io.github.mfachri820.backupper.data.db.FolderTotal
 import io.github.mfachri820.backupper.domain.FileKind
 import io.github.mfachri820.backupper.domain.FileLayout
-import io.github.mfachri820.backupper.ui.files.FileCollection
 import io.github.mfachri820.backupper.ui.files.countAndSize
 import io.github.mfachri820.backupper.ui.files.formatCount
 import io.github.mfachri820.backupper.ui.files.labelRes
+import io.github.mfachri820.backupper.ui.selection.SelectableFileGrid
+import io.github.mfachri820.backupper.ui.selection.SelectionScaffold
 
 @Composable
 fun BrowseScreen(
@@ -46,47 +45,52 @@ fun BrowseScreen(
     viewModel: BrowseViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    BrowseContent(
-        state = state,
-        onQueryChange = viewModel::setQuery,
-        onTabChange = viewModel::setTab,
-        onOpenFolder = onOpenFolder,
-        onOpenKind = onOpenKind,
+    SelectionScaffold(
+        selection = state.selection,
+        files = state.visibleFiles,
+        onExit = viewModel.selection::exit,
+        onSelectAll = viewModel::selectAll,
+        onInvert = viewModel::invertSelection,
+        onSelectByRule = viewModel::selectByRule,
+        onAddToTray = viewModel.selection::addToTray,
+        normalTopBar = { SearchField(state.query, viewModel::setQuery) },
+    ) { modifier ->
+        BrowseBody(state, viewModel, onOpenFolder, onOpenKind, modifier)
+    }
+}
+
+@Composable
+private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        singleLine = true,
+        placeholder = { Text(stringResource(R.string.search_hint)) },
+        leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.action_clear_search))
+                }
+            }
+        },
+        modifier = Modifier
+            .statusBarsPadding()
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BrowseContent(
+private fun BrowseBody(
     state: BrowseUiState,
-    onQueryChange: (String) -> Unit,
-    onTabChange: (BrowseTab) -> Unit,
+    viewModel: BrowseViewModel,
     onOpenFolder: (String) -> Unit,
     onOpenKind: (FileKind) -> Unit,
+    modifier: Modifier,
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .statusBarsPadding(),
-    ) {
-        OutlinedTextField(
-            value = state.query,
-            onValueChange = onQueryChange,
-            singleLine = true,
-            placeholder = { Text(stringResource(R.string.search_hint)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-            trailingIcon = {
-                if (state.query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.action_clear_search))
-                    }
-                }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-
+    Column(modifier) {
         val results = state.searchResults
         if (results != null) {
             Text(
@@ -95,11 +99,17 @@ private fun BrowseContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
-            FileCollection(
+            SelectableFileGrid(
                 folders = emptyList(),
                 files = results,
                 layout = FileLayout.LIST,
+                groupByMonth = false,
+                selection = state.selection,
+                trayActions = state.trayActions,
+                onSelectionChange = viewModel.selection::set,
+                onToggle = viewModel.selection::toggle,
                 onFolderClick = {},
+                onToggleLock = viewModel::toggleLock,
                 emptyText = stringResource(R.string.search_empty),
             )
             return@Column
@@ -108,22 +118,28 @@ private fun BrowseContent(
         PrimaryTabRow(selectedTabIndex = state.tab.ordinal) {
             Tab(
                 selected = state.tab == BrowseTab.FOLDERS,
-                onClick = { onTabChange(BrowseTab.FOLDERS) },
+                onClick = { viewModel.setTab(BrowseTab.FOLDERS) },
                 text = { Text(stringResource(R.string.tab_folders)) },
             )
             Tab(
                 selected = state.tab == BrowseTab.KINDS,
-                onClick = { onTabChange(BrowseTab.KINDS) },
+                onClick = { viewModel.setTab(BrowseTab.KINDS) },
                 text = { Text(stringResource(R.string.tab_kinds)) },
             )
         }
 
         when (state.tab) {
-            BrowseTab.FOLDERS -> FileCollection(
+            BrowseTab.FOLDERS -> SelectableFileGrid(
                 folders = state.rootFolders,
                 files = state.rootFiles,
                 layout = FileLayout.LIST,
-                onFolderClick = { folder: FolderTotal -> onOpenFolder(folder.name) },
+                groupByMonth = false,
+                selection = state.selection,
+                trayActions = state.trayActions,
+                onSelectionChange = viewModel.selection::set,
+                onToggle = viewModel.selection::toggle,
+                onFolderClick = { onOpenFolder(it.name) },
+                onToggleLock = viewModel::toggleLock,
                 emptyText = stringResource(R.string.index_empty),
             )
             BrowseTab.KINDS -> LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {

@@ -6,16 +6,24 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.mfachri820.backupper.data.FileIndexRepository
+import io.github.mfachri820.backupper.data.MessageBus
+import io.github.mfachri820.backupper.data.Strings
+import io.github.mfachri820.backupper.data.TrayRepository
 import io.github.mfachri820.backupper.data.db.FileEntity
 import io.github.mfachri820.backupper.data.db.FolderTotal
 import io.github.mfachri820.backupper.domain.FileKind
 import io.github.mfachri820.backupper.domain.FileLayout
 import io.github.mfachri820.backupper.domain.FileSort
+import io.github.mfachri820.backupper.domain.SelectionRule
+import io.github.mfachri820.backupper.domain.TrayAction
 import io.github.mfachri820.backupper.storage.Volumes
 import io.github.mfachri820.backupper.ui.navigation.FolderRoute
 import io.github.mfachri820.backupper.ui.navigation.KindRoute
+import io.github.mfachri820.backupper.ui.selection.SelectionController
+import io.github.mfachri820.backupper.ui.selection.SelectionState
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +31,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class FileListUiState(
     val loading: Boolean = true,
@@ -30,32 +39,72 @@ data class FileListUiState(
     val files: List<FileEntity> = emptyList(),
     val sort: FileSort = FileSort.DATE,
     val layout: FileLayout = FileLayout.LIST,
+    val selection: SelectionState = SelectionState(),
+    val trayActions: Map<Long, TrayAction> = emptyMap(),
 )
 
-/** Shared by the folder and kind screens: a sortable, list/grid file collection. */
-abstract class FileListViewModel(initialSort: FileSort, initialLayout: FileLayout) : ViewModel() {
+private data class ListContent(
+    val folders: List<FolderTotal>,
+    val files: List<FileEntity>,
+    val sort: FileSort,
+    val layout: FileLayout,
+)
+
+/** Shared by the folder and kind screens: a sortable, selectable list/grid of files. */
+abstract class FileListViewModel(
+    initialSort: FileSort,
+    initialLayout: FileLayout,
+    private val repository: FileIndexRepository,
+    tray: TrayRepository,
+    messages: MessageBus,
+    strings: Strings,
+) : ViewModel() {
     protected val sort = MutableStateFlow(initialSort)
     protected val layout = MutableStateFlow(initialLayout)
+    val selection = SelectionController(viewModelScope, tray, messages, strings)
+    private val trayActions = tray.observeActions()
 
-    protected abstract fun folders(): kotlinx.coroutines.flow.Flow<List<FolderTotal>>
-    protected abstract fun files(sort: FileSort): kotlinx.coroutines.flow.Flow<List<FileEntity>>
+    protected abstract fun folders(): Flow<List<FolderTotal>>
+    protected abstract fun files(sort: FileSort): Flow<List<FileEntity>>
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<FileListUiState> by lazy {
-        combine(folders(), sort.flatMapLatest { files(it) }, sort, layout) { folders, files, sort, layout ->
-            FileListUiState(loading = false, folders = folders, files = files, sort = sort, layout = layout)
+        val content = combine(folders(), sort.flatMapLatest { files(it) }, sort, layout) { folders, files, sort, layout ->
+            ListContent(folders, files, sort, layout)
+        }
+        combine(content, selection.state, trayActions) { c, sel, actions ->
+            FileListUiState(
+                loading = false,
+                folders = c.folders,
+                files = c.files,
+                sort = c.sort,
+                layout = c.layout,
+                selection = sel,
+                trayActions = actions,
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FileListUiState(sort = sort.value, layout = layout.value))
     }
 
     fun setSort(value: FileSort) { sort.value = value }
     fun setLayout(value: FileLayout) { layout.value = value }
+
+    fun selectAll() = selection.selectAll(uiState.value.files.map { it.id })
+    fun invertSelection() = selection.invert(uiState.value.files.map { it.id })
+    fun selectByRule(rule: SelectionRule) = selection.selectByRule(uiState.value.files, rule)
+
+    fun toggleLock(file: FileEntity) {
+        viewModelScope.launch { repository.setLocked(file.id, !file.isLocked) }
+    }
 }
 
 @HiltViewModel
 class FolderViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: FileIndexRepository,
-) : FileListViewModel(FileSort.DATE, FileLayout.LIST) {
+    tray: TrayRepository,
+    messages: MessageBus,
+    strings: Strings,
+) : FileListViewModel(FileSort.DATE, FileLayout.LIST, repository, tray, messages, strings) {
 
     val path: String = savedStateHandle.toRoute<FolderRoute>().path
 
@@ -67,9 +116,16 @@ class FolderViewModel @Inject constructor(
 class KindViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: FileIndexRepository,
+    tray: TrayRepository,
+    messages: MessageBus,
+    strings: Strings,
 ) : FileListViewModel(
     FileSort.DATE,
     kindLayout(savedStateHandle.toRoute<KindRoute>().kind),
+    repository,
+    tray,
+    messages,
+    strings,
 ) {
     val kind: FileKind = FileKind.valueOf(savedStateHandle.toRoute<KindRoute>().kind)
 

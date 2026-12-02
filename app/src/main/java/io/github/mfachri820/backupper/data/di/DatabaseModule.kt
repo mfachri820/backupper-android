@@ -9,6 +9,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.mfachri820.backupper.data.db.AppDatabase
 import io.github.mfachri820.backupper.data.db.FileDao
+import io.github.mfachri820.backupper.data.db.TrashDao
+import io.github.mfachri820.backupper.data.db.TrayDao
 import javax.inject.Singleton
 
 @Module
@@ -24,4 +26,10 @@ object DatabaseModule {
 
     @Provides
     fun provideFileDao(db: AppDatabase): FileDao = db.fileDao()
+
+    @Provides
+    fun provideTrayDao(db: AppDatabase): TrayDao = db.trayDao()
+
+    @Provides
+    fun provideTrashDao(db: AppDatabase): TrashDao = db.trashDao()
 }

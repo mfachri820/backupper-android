@@ -4,11 +4,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.mfachri820.backupper.data.FileIndexRepository
+import io.github.mfachri820.backupper.data.MessageBus
+import io.github.mfachri820.backupper.data.Strings
+import io.github.mfachri820.backupper.data.TrayRepository
 import io.github.mfachri820.backupper.data.db.FileEntity
 import io.github.mfachri820.backupper.data.db.FolderTotal
 import io.github.mfachri820.backupper.data.db.KindTotal
 import io.github.mfachri820.backupper.domain.FileSort
+import io.github.mfachri820.backupper.domain.SelectionRule
+import io.github.mfachri820.backupper.domain.TrayAction
 import io.github.mfachri820.backupper.storage.Volumes
+import io.github.mfachri820.backupper.ui.selection.SelectionController
+import io.github.mfachri820.backupper.ui.selection.SelectionState
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -22,6 +29,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 enum class BrowseTab { FOLDERS, KINDS }
 
@@ -33,15 +41,27 @@ data class BrowseUiState(
     val kinds: List<KindTotal> = emptyList(),
     /** null when not searching. */
     val searchResults: List<FileEntity>? = null,
-)
+    val selection: SelectionState = SelectionState(),
+    val trayActions: Map<Long, TrayAction> = emptyMap(),
+) {
+    /** The files currently on screen (what selection tools act on). */
+    val visibleFiles: List<FileEntity> get() = searchResults ?: rootFiles
+}
+
+private data class RootContent(val folders: List<FolderTotal>, val files: List<FileEntity>, val kinds: List<KindTotal>)
+private data class SearchContent(val query: String, val tab: BrowseTab, val results: List<FileEntity>?)
 
 @HiltViewModel
 class BrowseViewModel @Inject constructor(
-    repository: FileIndexRepository,
+    private val repository: FileIndexRepository,
+    tray: TrayRepository,
+    messages: MessageBus,
+    strings: Strings,
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
     private val tab = MutableStateFlow(BrowseTab.FOLDERS)
+    val selection = SelectionController(viewModelScope, tray, messages, strings)
 
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     private val searchResults = query
@@ -56,19 +76,38 @@ class BrowseViewModel @Inject constructor(
         repository.observeSubfolders(Volumes.PRIMARY, ""),
         repository.observeFilesIn(Volumes.PRIMARY, "", FileSort.NAME),
         repository.observeKindTotals(),
-    ) { folders, files, kinds -> Triple(folders, files, kinds) }
+    ) { folders, files, kinds -> RootContent(folders, files, kinds) }
 
-    val uiState: StateFlow<BrowseUiState> = combine(query, tab, rootContent, searchResults) { q, t, root, results ->
-        BrowseUiState(
-            query = q,
-            tab = t,
-            rootFolders = root.first,
-            rootFiles = root.second,
-            kinds = root.third,
-            searchResults = if (q.isBlank()) null else results,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BrowseUiState())
+    private val searchContent = combine(query, tab, searchResults) { q, t, r ->
+        SearchContent(q, t, if (q.isBlank()) null else r)
+    }
 
-    fun setQuery(value: String) { query.value = value }
+    val uiState: StateFlow<BrowseUiState> =
+        combine(searchContent, rootContent, selection.state, tray.observeActions()) { s, root, sel, actions ->
+            BrowseUiState(
+                query = s.query,
+                tab = s.tab,
+                rootFolders = root.folders,
+                rootFiles = root.files,
+                kinds = root.kinds,
+                searchResults = s.results,
+                selection = sel,
+                trayActions = actions,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BrowseUiState())
+
+    fun setQuery(value: String) {
+        query.value = value
+        selection.exit()
+    }
+
     fun setTab(value: BrowseTab) { tab.value = value }
+
+    fun selectAll() = selection.selectAll(uiState.value.visibleFiles.map { it.id })
+    fun invertSelection() = selection.invert(uiState.value.visibleFiles.map { it.id })
+    fun selectByRule(rule: SelectionRule) = selection.selectByRule(uiState.value.visibleFiles, rule)
+
+    fun toggleLock(file: FileEntity) {
+        viewModelScope.launch { repository.setLocked(file.id, !file.isLocked) }
+    }
 }

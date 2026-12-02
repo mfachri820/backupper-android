@@ -26,11 +26,8 @@
 
     <!-- Placeholder bodies (removed as each phase lands) -->
     <string name="placeholder_backup">Pairing your SSD and one-tap backups arrive in Phase 4.</string>
-    <string name="placeholder_settings">Settings fill in as features land.</string>
     <string name="placeholder_triage">Swipe-card triage arrives in Phase 3.</string>
     <string name="placeholder_viewer">The file viewer arrives in Phase 3.</string>
-    <string name="placeholder_tray">The Tray and Apply arrive in Phase 2.</string>
-    <string name="placeholder_trash">Trash and restore arrive in Phase 2.</string>
 
     <!-- Onboarding / permission gate -->
     <string name="onboarding_title">Backupper needs access to your files</string>
@@ -100,4 +97,139 @@
     <string name="home_free_up_title">Free up space</string>
     <string name="home_free_up_placeholder">Smart cleanup groups arrive in Phase 3.</string>
     <string name="home_preview_title">Preview other screens</string>
+    <!-- Phase 2: selection, Tray, Trash -->
+    <string name="action_cancel">Cancel</string>
+    <string name="action_change">Change</string>
+    <string name="action_clear_group">Clear</string>
+    <string name="action_delete_permanently">Delete %1$s permanently</string>
+    <string name="action_exit_selection">Exit selection</string>
+    <string name="action_invert">Invert selection</string>
+    <string name="action_lock">Lock (protect)</string>
+    <string name="action_unlock">Unlock</string>
+    <string name="action_remove_from_tray">Remove %1$s from the Tray</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_review">Review</string>
+    <string name="action_select">Select files</string>
+    <string name="action_select_all">Select all</string>
+    <string name="action_select_by_rule">Select by rule</string>
+    <string name="action_select_group">Select or deselect this group</string>
+    <string name="action_undo">Undo</string>
+    <string name="details_locked">Locked: never suggested and never deleted by rules.</string>
+
+    <plurals name="selected_count_size">
+        <item quantity="one">%1$s selected · %2$s</item>
+        <item quantity="other">%1$s selected · %2$s</item>
+    </plurals>
+    <plurals name="added_to_tray">
+        <item quantity="one">Added %1$s file to the Tray</item>
+        <item quantity="other">Added %1$s files to the Tray</item>
+    </plurals>
+    <plurals name="skipped_locked">
+        <item quantity="one">%1$s locked file skipped</item>
+        <item quantity="other">%1$s locked files skipped</item>
+    </plurals>
+    <plurals name="rule_matched">
+        <item quantity="one">%1$s file matches</item>
+        <item quantity="other">%1$s files match</item>
+    </plurals>
+
+    <string name="rule_title">Select by rule</string>
+    <string name="rule_larger_than_mb">Larger than (MB)</string>
+    <string name="rule_older_than_days">Older than (days)</string>
+    <string name="rule_extensions">Extensions, e.g. jpg, mp4</string>
+    <string name="rule_kinds">Kinds</string>
+    <string name="rule_locked_note">Files must match every filled-in rule. Locked files are never selected.</string>
+    <string name="rule_apply">Select matching</string>
+
+    <string name="tray_action_delete">Delete</string>
+    <string name="tray_action_copy">Copy to SSD</string>
+    <string name="tray_action_move">Move to SSD</string>
+    <string name="tray_action_later">Later</string>
+    <string name="tray_group_delete">Delete</string>
+    <string name="tray_group_copy">Copy to SSD</string>
+    <string name="tray_group_move">Move to SSD</string>
+    <string name="tray_group_later">Decide later</string>
+    <string name="tray_note_ssd">These run when your backup drive is connected (backup arrives in Phase 4).</string>
+    <string name="tray_note_later">These stay here until you decide.</string>
+    <string name="tray_empty">The Tray is empty. Select files anywhere and choose Delete, SSD or Later.</string>
+    <string name="tray_to_free">%1$s to free</string>
+    <plurals name="tray_bar">
+        <item quantity="one">%1$s item · %2$s to free</item>
+        <item quantity="other">%1$s items · %2$s to free</item>
+    </plurals>
+    <string name="applying">Applying…</string>
+    <plurals name="apply_delete_button">
+        <item quantity="one">Apply · delete %1$s file</item>
+        <item quantity="other">Apply · delete %1$s files</item>
+    </plurals>
+    <string name="apply_title">Apply your decisions?</string>
+    <plurals name="apply_explain_trash">
+        <item quantity="one">%1$s file (%2$s) moves to Backupper\'s Trash. You can restore it until the Trash is emptied.</item>
+        <item quantity="other">%1$s files (%2$s) move to Backupper\'s Trash. You can restore them until the Trash is emptied.</item>
+    </plurals>
+    <plurals name="apply_explain_permanent">
+        <item quantity="one">%1$s file (%2$s) will be deleted permanently. This can\'t be undone.</item>
+        <item quantity="other">%1$s files (%2$s) will be deleted permanently. This can\'t be undone.</item>
+    </plurals>
+    <string name="apply_permanently_option">Delete permanently (skip the Trash)</string>
+    <string name="apply_confirm_trash">Move to Trash</string>
+    <string name="apply_confirm_permanent">Delete permanently…</string>
+    <string name="permanent_title">Delete permanently?</string>
+    <plurals name="permanent_body">
+        <item quantity="one">%1$s file (%2$s) will be erased. You won\'t be able to restore it.</item>
+        <item quantity="other">%1$s files (%2$s) will be erased. You won\'t be able to restore them.</item>
+    </plurals>
+    <string name="permanent_one_body">%1$s will be erased. You won\'t be able to restore it.</string>
+    <string name="permanent_confirm">Delete permanently</string>
+
+    <plurals name="moved_to_trash">
+        <item quantity="one">Moved %1$s file to Trash (%2$s)</item>
+        <item quantity="other">Moved %1$s files to Trash (%2$s)</item>
+    </plurals>
+    <plurals name="deleted_permanently">
+        <item quantity="one">Deleted %1$s file permanently (%2$s freed)</item>
+        <item quantity="other">Deleted %1$s files permanently (%2$s freed)</item>
+    </plurals>
+    <plurals name="restored">
+        <item quantity="one">Restored %1$s file</item>
+        <item quantity="other">Restored %1$s files</item>
+    </plurals>
+    <plurals name="restored_renamed">
+        <item quantity="one">%1$s renamed because its name was taken</item>
+        <item quantity="other">%1$s renamed because their names were taken</item>
+    </plurals>
+    <plurals name="failed_count">
+        <item quantity="one">%1$s failed</item>
+        <item quantity="other">%1$s failed</item>
+    </plurals>
+
+    <plurals name="trash_holds">
+        <item quantity="one">Trash holds %1$s file · %2$s</item>
+        <item quantity="other">Trash holds %1$s files · %2$s</item>
+    </plurals>
+    <plurals name="trash_retention_note">
+        <item quantity="one">Space is freed only when the Trash is emptied. Items are deleted automatically after %1$d day.</item>
+        <item quantity="other">Space is freed only when the Trash is emptied. Items are deleted automatically after %1$d days.</item>
+    </plurals>
+    <string name="trash_empty">The Trash is empty.</string>
+    <string name="trash_empty_now">Empty now</string>
+    <string name="trash_restore_all">Restore all</string>
+    <string name="trash_row_detail">%1$s · from %2$s</string>
+    <string name="trash_row_dates">Deleted %1$s</string>
+    <plurals name="days_left">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
+    <string name="home_trash_note">This space isn\'t free until you empty the Trash.</string>
+    <string name="home_open_trash">Open Trash</string>
+
+    <string name="settings_trash_section">Trash</string>
+    <string name="settings_trash_retention">Delete items in the Trash automatically after:</string>
+    <string name="settings_open_trash">Open Trash</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Backupper %1$s</string>
+    <plurals name="days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
 </resources>

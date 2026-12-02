@@ -38,7 +38,6 @@ import io.github.mfachri820.backupper.ui.files.countAndSize
 import io.github.mfachri820.backupper.ui.files.formatCount
 import io.github.mfachri820.backupper.ui.files.labelRes
 import io.github.mfachri820.backupper.ui.navigation.TrashRoute
-import io.github.mfachri820.backupper.ui.navigation.TrayRoute
 import io.github.mfachri820.backupper.ui.navigation.TriageRoute
 import io.github.mfachri820.backupper.ui.navigation.ViewerRoute
 
@@ -47,8 +46,6 @@ private data class PreviewLink(@StringRes val label: Int, val route: Any)
 private val previewLinks = listOf(
     PreviewLink(R.string.screen_triage, TriageRoute),
     PreviewLink(R.string.screen_viewer, ViewerRoute),
-    PreviewLink(R.string.screen_tray, TrayRoute),
-    PreviewLink(R.string.screen_trash, TrashRoute),
 )
 
 @Composable
@@ -87,6 +84,29 @@ private fun HomeContent(state: HomeUiState, onNavigate: (Any) -> Unit, onOpenKin
                         .heightIn(min = 56.dp),
                 ) {
                     Text(stringResource(R.string.home_backup_now))
+                }
+            }
+        }
+        if (state.trash.itemCount > 0) {
+            item {
+                SectionCard(title = R.string.screen_trash) {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.trash_holds,
+                            state.trash.itemCount,
+                            formatCount(state.trash.itemCount),
+                            ByteFormat.format(state.trash.totalBytes),
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        stringResource(R.string.home_trash_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(onClick = { onNavigate(TrashRoute) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.home_open_trash))
+                    }
                 }
             }
         }

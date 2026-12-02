@@ -10,12 +10,14 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * (never fallbackToDestructiveMigration): the Tray and the Trash restore index live here.
  */
 @Database(
-    entities = [FileEntity::class],
-    version = 2,
+    entities = [FileEntity::class, TrayItemEntity::class, TrashItemEntity::class],
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun fileDao(): FileDao
+    abstract fun trayDao(): TrayDao
+    abstract fun trashDao(): TrashDao
 
     companion object {
         const val NAME = "backupper.db"
@@ -40,6 +42,39 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2)
+        /** v3 (Phase 2): the Tray and the Trash. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `tray_items` (
+                        `fileId` INTEGER NOT NULL,
+                        `action` TEXT NOT NULL,
+                        `addedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`fileId`),
+                        FOREIGN KEY(`fileId`) REFERENCES `files`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `trash_items` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `volumeId` TEXT NOT NULL,
+                        `originalPath` TEXT NOT NULL,
+                        `trashPath` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `sizeBytes` INTEGER NOT NULL,
+                        `kind` TEXT NOT NULL,
+                        `modifiedAt` INTEGER NOT NULL,
+                        `trashedAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_trash_items_trashedAt` ON `trash_items` (`trashedAt`)")
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
     }
 }

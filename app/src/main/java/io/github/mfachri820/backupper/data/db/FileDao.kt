@@ -100,4 +100,16 @@ interface FileDao {
 
     @Query("SELECT * FROM files WHERE id = :id")
     suspend fun byId(id: Long): FileEntity?
+
+    @Query("SELECT * FROM files WHERE id IN (:ids)")
+    suspend fun byIds(ids: List<Long>): List<FileEntity>
+
+    @Query("SELECT id FROM files WHERE id IN (:ids) AND isLocked = 1")
+    suspend fun lockedAmong(ids: List<Long>): List<Long>
+
+    @Query("UPDATE files SET isLocked = :locked WHERE id = :id")
+    suspend fun setLocked(id: Long, locked: Boolean)
+
+    @Query("DELETE FROM files WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }

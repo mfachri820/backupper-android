@@ -1,15 +1,40 @@
 package io.github.mfachri820.backupper.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.unit.dp
+import io.github.mfachri820.backupper.data.TraySummary
+import io.github.mfachri820.backupper.domain.ByteFormat
+import io.github.mfachri820.backupper.ui.files.formatCount
+import io.github.mfachri820.backupper.ui.settings.SettingsScreen
+import io.github.mfachri820.backupper.ui.trash.TrashScreen
+import io.github.mfachri820.backupper.ui.tray.TrayScreen
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -62,19 +87,47 @@ fun BackupperAppRoot(appViewModel: AppViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun MainShell() {
+private fun MainShell(shellViewModel: ShellViewModel = hiltViewModel()) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val showBottomBar = TopLevelDestination.entries.any { currentDestination.isInHierarchy(it) }
+    val traySummary by shellViewModel.traySummary.collectAsStateWithLifecycle()
+    val onTrayScreen = currentDestination?.hasRoute(TrayRoute::class) == true
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(Unit) {
+        // A newer message replaces the current one; each disappears after its own duration.
+        shellViewModel.messages.collectLatest { message ->
+            val result = withTimeoutOrNull(message.durationMs) {
+                snackbarHostState.showSnackbar(
+                    message = message.text,
+                    actionLabel = message.actionLabel,
+                    withDismissAction = message.actionLabel == null,
+                    duration = SnackbarDuration.Indefinite,
+                )
+            }
+            if (result == SnackbarResult.ActionPerformed) shellViewModel.runAction(message)
+        }
+    }
 
     Scaffold(
         // Screens handle the status-bar inset themselves (TopAppBar does it automatically);
         // the NavigationBar handles the bottom inset.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            if (showBottomBar) {
-                BottomBar(navController = navController, currentDestination = currentDestination)
+            Column {
+                if (!traySummary.isEmpty && !onTrayScreen) {
+                    TrayBar(
+                        summary = traySummary,
+                        padForNavigationBar = !showBottomBar,
+                        onReview = { navController.navigate(TrayRoute) { launchSingleTop = true } },
+                    )
+                }
+                if (showBottomBar) {
+                    BottomBar(navController = navController, currentDestination = currentDestination)
+                }
             }
         },
     ) { innerPadding ->
@@ -108,7 +161,7 @@ private fun MainShell() {
                 PlaceholderScreen(R.string.screen_backup, R.string.placeholder_backup)
             }
             composable<SettingsRoute> {
-                PlaceholderScreen(R.string.screen_settings, R.string.placeholder_settings)
+                SettingsScreen(onOpenTrash = { navController.navigate(TrashRoute) })
             }
             composable<TriageRoute> {
                 PlaceholderScreen(R.string.screen_triage, R.string.placeholder_triage, navController::navigateUp)
@@ -117,11 +170,39 @@ private fun MainShell() {
                 PlaceholderScreen(R.string.screen_viewer, R.string.placeholder_viewer, navController::navigateUp)
             }
             composable<TrayRoute> {
-                PlaceholderScreen(R.string.screen_tray, R.string.placeholder_tray, navController::navigateUp)
+                TrayScreen(onBack = navController::navigateUp)
             }
             composable<TrashRoute> {
-                PlaceholderScreen(R.string.screen_trash, R.string.placeholder_trash, navController::navigateUp)
+                TrashScreen(onBack = navController::navigateUp)
             }
+        }
+    }
+}
+
+/** Always visible while the Tray holds decisions (brief 5.1): "38 items · 4.2 GB to free · Review". */
+@Composable
+private fun TrayBar(summary: TraySummary, padForNavigationBar: Boolean, onReview: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer, tonalElevation = 3.dp) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onReview)
+                .then(if (padForNavigationBar) Modifier.navigationBarsPadding() else Modifier)
+                .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                pluralStringResource(
+                    R.plurals.tray_bar,
+                    summary.itemCount,
+                    formatCount(summary.itemCount),
+                    ByteFormat.format(summary.bytesToFree),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onReview) { Text(stringResource(R.string.action_review)) }
         }
     }
 }

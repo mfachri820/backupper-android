@@ -8,15 +8,25 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.video.VideoFrameDecoder
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
+import io.github.mfachri820.backupper.storage.TrashPurgeWorker
+import javax.inject.Inject
 import okio.Path.Companion.toOkioPath
 
 @HiltAndroidApp
-class BackupperApp : Application(), SingletonImageLoader.Factory {
+class BackupperApp : Application(), SingletonImageLoader.Factory, Configuration.Provider {
+
+    @Inject lateinit var workerFactory: HiltWorkerFactory
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
     override fun onCreate() {
         if (BuildConfig.DEBUG) enableStrictMode()
         super.onCreate()
+        TrashPurgeWorker.schedule(this)
     }
 
     /** Thumbnails: memory + disk caches, video frames, decoded at display size (Coil's default). */
