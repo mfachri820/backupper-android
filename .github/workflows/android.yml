@@ -47,11 +47,21 @@ jobs:
             echo "::warning::DEBUG_KEYSTORE_BASE64 is not set. This APK is signed with a throwaway key and cannot be installed over a previous build without uninstalling first."
           fi
 
+      # Output is tee'd to a log so failures can be re-published as annotations: anonymous
+      # users (and the API without auth) can read annotations but not raw job logs.
       - name: Unit tests
-        run: gradle --stacktrace :app:testDebugUnitTest
+        run: |
+          set -o pipefail
+          gradle --stacktrace :app:testDebugUnitTest 2>&1 | tee gradle-test.log
 
       - name: Build debug APK
-        run: gradle --stacktrace :app:assembleDebug
+        run: |
+          set -o pipefail
+          gradle --stacktrace :app:assembleDebug 2>&1 | tee gradle-assemble.log
+
+      - name: Report build errors as annotations
+        if: failure()
+        run: bash .github/scripts/report-errors.sh
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
