@@ -16,7 +16,12 @@ val sharedDebugKeystore: File? = (System.getenv("BACKUPPER_DEBUG_KEYSTORE")?.let
 
 android {
     namespace = "io.github.mfachri820.backupper"
-    compileSdk = 37
+    // Compose 1.13 requires compiling against Android 17 QPR (API 37.1+); 37.2 is the latest stable.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "io.github.mfachri820.backupper"
