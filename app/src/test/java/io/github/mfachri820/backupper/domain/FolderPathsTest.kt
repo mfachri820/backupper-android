@@ -67,6 +67,17 @@ class FolderPathsTest {
     }
 
     @Test
+    fun `only ordinary empty folders may be removed`() {
+        assertThat(FolderPaths.isRemovableEmptyDir("DCIM/Old trip")).isTrue()
+        assertThat(FolderPaths.isRemovableEmptyDir("MyStuff")).isTrue()
+        assertThat(FolderPaths.isRemovableEmptyDir("DCIM")).isFalse()
+        assertThat(FolderPaths.isRemovableEmptyDir("Download")).isFalse()
+        assertThat(FolderPaths.isRemovableEmptyDir("Android/media/com.app")).isFalse()
+        assertThat(FolderPaths.isRemovableEmptyDir("Pictures/.thumbnails")).isFalse()
+        assertThat(FolderPaths.isRemovableEmptyDir("")).isFalse()
+    }
+
+    @Test
     fun `LIKE pattern escapes wildcards`() {
         assertThat(FolderPaths.containsLikePattern("IMG")).isEqualTo("%IMG%")
         assertThat(FolderPaths.containsLikePattern(" 100%_done ")).isEqualTo("%100\\%\\_done%")

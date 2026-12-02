@@ -59,6 +59,16 @@ jobs:
           set -o pipefail
           gradle --stacktrace :app:assembleDebug 2>&1 | tee gradle-assemble.log
 
+      - name: Build instrumented tests
+        run: |
+          set -o pipefail
+          gradle --stacktrace :app:assembleDebugAndroidTest 2>&1 | tee gradle-androidtest.log
+
+      - name: Lint
+        run: |
+          set -o pipefail
+          gradle --stacktrace :app:lintDebug 2>&1 | tee gradle-lint.log
+
       - name: Report build errors as annotations
         if: failure()
         run: bash .github/scripts/report-errors.sh

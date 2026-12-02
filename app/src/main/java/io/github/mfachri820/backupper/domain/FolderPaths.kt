@@ -48,6 +48,23 @@ object FolderPaths {
         relativeDir in skippedDirs ||
             nameOf(relativeDir) == TRASH_DIR_NAME
 
+    private val standardTopLevel = setOf(
+        "Alarms", "Android", "Audiobooks", "DCIM", "Documents", "Download", "Movies", "Music",
+        "Notifications", "Pictures", "Podcasts", "Recordings", "Ringtones",
+    )
+
+    /**
+     * Empty folders Backupper may offer to remove (brief 5.4). Never Android's standard folders,
+     * anything under Android/ (apps may expect their folders), or hidden folders.
+     */
+    fun isRemovableEmptyDir(relativeDir: String): Boolean {
+        if (relativeDir.isEmpty()) return false
+        val segments = relativeDir.split('/')
+        if (segments.first() == "Android") return false
+        if (segments.size == 1 && segments.first() in standardTopLevel) return false
+        return segments.none { it.startsWith('.') }
+    }
+
     /** Builds a LIKE pattern matching [query] anywhere, escaping % and _ with '\'. */
     fun containsLikePattern(query: String): String {
         val escaped = buildString {

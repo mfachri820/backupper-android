@@ -65,6 +65,10 @@ class FileScanner @Inject constructor(
     private val _state = MutableStateFlow<ScanState>(ScanState.Idle)
     val state: StateFlow<ScanState> = _state.asStateFlow()
 
+    private val _emptyDirs = MutableStateFlow<List<String>>(emptyList())
+    /** Removable empty folders found by the last scan (brief 5.4), volume-relative. */
+    val emptyDirs: StateFlow<List<String>> = _emptyDirs.asStateFlow()
+
     /** Starts a scan in the background (or queues one if a scan is running). */
     fun requestScan() {
         appScope.launch {
@@ -84,7 +88,7 @@ class FileScanner @Inject constructor(
     }
 
     private suspend fun runScan() = withContext(io) {
-        if (!AllFilesAccess.isGranted()) return@withContext
+        if (Volumes.overrideRoot == null && !AllFilesAccess.isGranted()) return@withContext
         val root = Volumes.rootOf(Volumes.PRIMARY) ?: return@withContext
         val started = SystemClock.elapsedRealtime()
         val scanId = System.currentTimeMillis()
@@ -102,7 +106,8 @@ class FileScanner @Inject constructor(
             var added = 0
             var updated = 0
 
-            for (entry in FileWalker.walk(root)) {
+            val empty = ArrayList<String>()
+            for (entry in FileWalker.walk(root) { dir -> if (FolderPaths.isRemovableEmptyDir(dir)) empty += dir }) {
                 seen++
                 when (val d = ScanDiff.decide(existing[entry.relativePath], entry.sizeBytes, entry.modifiedAt)) {
                     is ScanDecision.Unchanged -> {
@@ -127,6 +132,7 @@ class FileScanner @Inject constructor(
             flushSeen(seenIds, scanId)
             flushWrites(writes)
             val removed = fileDao.deleteNotSeenIn(Volumes.PRIMARY, scanId)
+            _emptyDirs.value = empty
 
             // Duplicates and importance labels. A failure here must not hide the fresh index.
             try {

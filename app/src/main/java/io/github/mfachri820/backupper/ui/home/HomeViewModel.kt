@@ -34,6 +34,7 @@ data class HomeUiState(
     val trash: TrashTotal = TrashTotal(0, 0),
     val groups: List<SmartGroupSummary> = emptyList(),
     val inbox: GroupTotal = GroupTotal(0, 0),
+    val emptyFolders: Int = 0,
 )
 
 @HiltViewModel
@@ -43,7 +44,12 @@ class HomeViewModel @Inject constructor(
     scanner: FileScanner,
     trashDao: TrashDao,
     smartGroups: SmartGroupRepository,
+    private val emptyCleaner: io.github.mfachri820.backupper.storage.EmptyFolderCleaner,
+    private val messages: io.github.mfachri820.backupper.data.MessageBus,
+    private val strings: io.github.mfachri820.backupper.data.Strings,
 ) : ViewModel() {
+    private val emptyDirs = scanner.emptyDirs
+
 
     private val storage = MutableStateFlow<DeviceStorage?>(null)
 
@@ -68,13 +74,22 @@ class HomeViewModel @Inject constructor(
         base,
         smartGroups.observeSummaries(),
         smartGroups.observeInboxTotal(),
-    ) { b, groups, inbox -> b.copy(groups = groups, inbox = inbox) }
+        emptyDirs,
+    ) { b, groups, inbox, empty -> b.copy(groups = groups, inbox = inbox, emptyFolders = empty.size) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     init {
         refreshStorage()
         // Free space changes after scans pick up new/deleted files.
         scanner.state.filterIsInstance<ScanState.Done>().onEach { refreshStorage() }.launchIn(viewModelScope)
+    }
+
+    /** Only after the user confirmed in the dialog. */
+    fun removeEmptyFolders() {
+        viewModelScope.launch {
+            val n = emptyCleaner.removeAll(emptyDirs.value)
+            messages.post(io.github.mfachri820.backupper.data.UiMessage(strings.plural(io.github.mfachri820.backupper.R.plurals.empty_folders_removed, n, n)))
+        }
     }
 
     fun refreshStorage() {

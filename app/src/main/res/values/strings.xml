@@ -496,4 +496,18 @@
     </plurals>
     <string name="settings_export_log">Export log</string>
     <string name="widget_description">One tap to back up to your SSD</string>
+    <string name="empty_folders_title">Empty folders</string>
+    <string name="empty_folders_remove">Remove</string>
+    <plurals name="empty_folders_count">
+        <item quantity="one">%1$d folder with nothing in it</item>
+        <item quantity="other">%1$d folders with nothing in them</item>
+    </plurals>
+    <plurals name="empty_folders_confirm">
+        <item quantity="one">Remove %1$d empty folder? Folders that contain anything are never touched.</item>
+        <item quantity="other">Remove %1$d empty folders? Folders that contain anything are never touched.</item>
+    </plurals>
+    <plurals name="empty_folders_removed">
+        <item quantity="one">Removed %1$d empty folder</item>
+        <item quantity="other">Removed %1$d empty folders</item>
+    </plurals>
 </resources>

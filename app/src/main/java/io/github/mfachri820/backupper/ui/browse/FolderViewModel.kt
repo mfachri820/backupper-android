@@ -161,6 +161,7 @@ class GroupViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val resolver: FileSourceResolver,
     private val settings: SettingsRepository,
+    private val similarGroups: io.github.mfachri820.backupper.data.SmartGroupRepository,
     private val jev: io.github.mfachri820.backupper.importance.jev.JevRunner,
     jevSettings: io.github.mfachri820.backupper.importance.jev.JevSettingsRepository,
     repository: FileIndexRepository,
@@ -182,7 +183,8 @@ class GroupViewModel @Inject constructor(
     override fun folders() = flowOf(emptyList<FolderTotal>())
     override fun files(sort: FileSort) = resolver.observe(source, sort)
 
-    val isDuplicates: Boolean get() = source == FileSource.Group(SmartGroup.DUPLICATES)
+    /** Duplicates and similar photos offer "select extra copies (keep the best one)". */
+    val isDuplicates: Boolean get() = (source as? FileSource.Group)?.group?.isGroupedCards == true
 
     val jevAvailable: StateFlow<Boolean> = jevSettings.settings
         .map { it.enabled && it.hasKey }
@@ -198,6 +200,11 @@ class GroupViewModel @Inject constructor(
 
     /** Brief 5.2 duplicate rules: select every copy except the one the keeper rule keeps. */
     fun selectDuplicateExtras(rule: KeeperRule? = null) {
+        if (source == FileSource.Group(SmartGroup.SIMILAR)) {
+            // Each burst is already ordered best shot first: select everything but the first.
+            selection.set(similarGroups.similarGroups(uiState.value.files).flatMap { g -> g.drop(1).filter { !it.isLocked }.map { it.id } }.toSet())
+            return
+        }
         viewModelScope.launch {
             val keeperRule = rule ?: settings.current().keeperRule
             val extras = uiState.value.files.groupBy { it.fullHash }.values

@@ -72,6 +72,17 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+
+    // Room schema JSON doubles as input for migration tests.
+    sourceSets {
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
+    }
+
+    lint {
+        textReport = true
+        abortOnError = true
+        warningsAsErrors = false
+    }
 }
 
 ksp {
@@ -121,6 +132,9 @@ dependencies {
 
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.room.testing)
+    androidTestImplementation(libs.truth)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
 }

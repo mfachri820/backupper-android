@@ -10,8 +10,13 @@ import java.io.File
 object Volumes {
     const val PRIMARY = "primary"
 
+    /** Instrumented tests point the primary volume at an app-private folder. Never set in the app. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile
+    var overrideRoot: File? = null
+
     fun rootOf(volumeId: String): File? = when (volumeId) {
-        PRIMARY -> Environment.getExternalStorageDirectory()
+        PRIMARY -> overrideRoot ?: Environment.getExternalStorageDirectory()
         else -> null
     }
 

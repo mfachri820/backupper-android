@@ -46,6 +46,11 @@ import io.github.mfachri820.backupper.ui.importance.descriptionRes
 import io.github.mfachri820.backupper.ui.importance.titleRes
 import androidx.compose.material3.CardDefaults
 import androidx.compose.ui.Alignment
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 
 @Composable
 fun HomeScreen(
@@ -60,7 +65,14 @@ fun HomeScreen(
         viewModel.refreshStorage()
         onPauseOrDispose { }
     }
-    HomeContent(state = state, onNavigate = onNavigate, onOpenKind = onOpenKind, onReview = onReview, onTriage = onTriage)
+    HomeContent(
+        state = state,
+        onNavigate = onNavigate,
+        onOpenKind = onOpenKind,
+        onReview = onReview,
+        onTriage = onTriage,
+        onRemoveEmptyFolders = viewModel::removeEmptyFolders,
+    )
 }
 
 @Composable
@@ -70,7 +82,20 @@ private fun HomeContent(
     onOpenKind: (FileKind) -> Unit,
     onReview: (FileSource) -> Unit,
     onTriage: (FileSource) -> Unit,
+    onRemoveEmptyFolders: () -> Unit,
 ) {
+    var confirmEmpty by remember { mutableStateOf(false) }
+    if (confirmEmpty) {
+        AlertDialog(
+            onDismissRequest = { confirmEmpty = false },
+            title = { Text(stringResource(R.string.empty_folders_title)) },
+            text = { Text(pluralStringResource(R.plurals.empty_folders_confirm, state.emptyFolders, state.emptyFolders)) },
+            confirmButton = {
+                TextButton(onClick = { confirmEmpty = false; onRemoveEmptyFolders() }) { Text(stringResource(R.string.empty_folders_remove)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
     LazyColumn(
         modifier = Modifier.statusBarsPadding(),
         contentPadding = PaddingValues(16.dp),
@@ -131,6 +156,23 @@ private fun HomeContent(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+        if (state.emptyFolders > 0) {
+            item(key = "empty-folders") {
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.empty_folders_title), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                pluralStringResource(R.plurals.empty_folders_count, state.emptyFolders, state.emptyFolders),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        OutlinedButton(onClick = { confirmEmpty = true }) { Text(stringResource(R.string.empty_folders_remove)) }
+                    }
+                }
             }
         }
         items(state.groups, key = { it.group.name }) { g ->

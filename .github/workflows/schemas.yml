@@ -1,0 +1,49 @@
+name: Room schema history
+
+# One-off helper: regenerates the Room schema JSON of every past database version from the
+# commit that introduced it, and publishes them as a notice annotation (base64 tar.gz) so they
+# can be committed to app/schemas for migration tests. Runs when this file changes.
+on:
+  push:
+    paths:
+      - ".github/workflows/schemas.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  schemas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.9.3"
+      - name: Generate schemas at each version's commit
+        run: |
+          set -u
+          mkdir -p "$RUNNER_TEMP/out"
+          # version:commit — the commit where each database version first shipped.
+          for pair in 1:61d087a 2:82cf131 3:aa7817b 4:338ed78 5:f07fccd 6:28abcd3 7:HEAD; do
+            v=${pair%%:*}; c=${pair#*:}
+            git checkout -q --force "$c"
+            # Phase 0 predates the compileSdk fix; patch it so KSP can run.
+            sed -i 's/^    compileSdk = 37$/    compileSdk { version = release(37) { minorApiLevel = 2 } }/' app/build.gradle.kts
+            rm -rf app/schemas
+            gradle -q :app:kspDebugKotlin > "$RUNNER_TEMP/ksp-$v.log" 2>&1 || echo "::warning::ksp failed for v$v"
+            f=$(find app/schemas -name "$v.json" | head -1)
+            if [ -n "$f" ]; then cp "$f" "$RUNNER_TEMP/out/$v.json"; else echo "::warning::no schema for v$v"; fi
+            git checkout -q --force -- .
+          done
+          git checkout -q --force "$GITHUB_SHA"
+          ls -l "$RUNNER_TEMP/out"
+          payload=$(tar czf - -C "$RUNNER_TEMP/out" . | base64 -w0)
+          echo "::notice title=room-schemas::SCHEMAS_B64_START${payload}SCHEMAS_B64_END"
