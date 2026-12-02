@@ -54,6 +54,11 @@ import io.github.mfachri820.backupper.R
 import io.github.mfachri820.backupper.storage.AllFilesAccess
 import io.github.mfachri820.backupper.ui.browse.BrowseScreen
 import io.github.mfachri820.backupper.ui.browse.FolderScreen
+import io.github.mfachri820.backupper.ui.browse.GroupScreen
+import io.github.mfachri820.backupper.domain.FileSource
+import io.github.mfachri820.backupper.ui.navigation.GroupRoute
+import io.github.mfachri820.backupper.ui.triage.TriageScreen
+import io.github.mfachri820.backupper.ui.viewer.ViewerScreen
 import io.github.mfachri820.backupper.ui.browse.KindScreen
 import io.github.mfachri820.backupper.ui.home.HomeScreen
 import io.github.mfachri820.backupper.ui.navigation.BackupRoute
@@ -136,26 +141,35 @@ private fun MainShell(shellViewModel: ShellViewModel = hiltViewModel()) {
             startDestination = HomeRoute,
             modifier = Modifier.padding(innerPadding),
         ) {
+            val openFile: (FileSource, Long) -> Unit = { source, id -> navController.navigate(ViewerRoute(source.encode(), id)) }
+            val openTriage: (FileSource) -> Unit = { source -> navController.navigate(TriageRoute(source.encode())) }
             composable<HomeRoute> {
                 HomeScreen(
                     onNavigate = { route -> navController.navigate(route) },
                     onOpenKind = { kind -> navController.navigate(KindRoute(kind.name)) },
+                    onReview = { source -> navController.navigate(GroupRoute(source.encode())) },
+                    onTriage = openTriage,
                 )
             }
             composable<BrowseRoute> {
                 BrowseScreen(
                     onOpenFolder = { path -> navController.navigate(FolderRoute(path)) },
                     onOpenKind = { kind -> navController.navigate(KindRoute(kind.name)) },
+                    onOpenFile = openFile,
                 )
             }
             composable<FolderRoute> {
                 FolderScreen(
                     onOpenFolder = { path -> navController.navigate(FolderRoute(path)) },
+                    onOpenFile = openFile,
                     onBack = navController::navigateUp,
                 )
             }
             composable<KindRoute> {
-                KindScreen(onBack = navController::navigateUp)
+                KindScreen(onOpenFile = openFile, onBack = navController::navigateUp)
+            }
+            composable<GroupRoute> {
+                GroupScreen(onOpenFile = openFile, onTriage = openTriage, onBack = navController::navigateUp)
             }
             composable<BackupRoute> {
                 PlaceholderScreen(R.string.screen_backup, R.string.placeholder_backup)
@@ -164,10 +178,17 @@ private fun MainShell(shellViewModel: ShellViewModel = hiltViewModel()) {
                 SettingsScreen(onOpenTrash = { navController.navigate(TrashRoute) })
             }
             composable<TriageRoute> {
-                PlaceholderScreen(R.string.screen_triage, R.string.placeholder_triage, navController::navigateUp)
+                TriageScreen(
+                    onClose = navController::navigateUp,
+                    onOpenTray = {
+                        navController.navigate(TrayRoute) {
+                            popUpTo<TriageRoute> { inclusive = true }
+                        }
+                    },
+                )
             }
             composable<ViewerRoute> {
-                PlaceholderScreen(R.string.screen_viewer, R.string.placeholder_viewer, navController::navigateUp)
+                ViewerScreen(onBack = navController::navigateUp)
             }
             composable<TrayRoute> {
                 TrayScreen(onBack = navController::navigateUp)

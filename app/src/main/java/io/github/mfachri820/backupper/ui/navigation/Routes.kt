@@ -11,13 +11,20 @@ import kotlinx.serialization.Serializable
 @Serializable data object BrowseRoute
 @Serializable data object BackupRoute
 @Serializable data object SettingsRoute
-@Serializable data object TriageRoute
-@Serializable data object ViewerRoute
 @Serializable data object TrayRoute
 @Serializable data object TrashRoute
 
 /** A folder on the primary volume; [path] is volume-relative, "" = storage root. */
 @Serializable data class FolderRoute(val path: String)
+
+/** Swipe-card triage over a FileSource (encoded with FileSource.encode()). */
+@Serializable data class TriageRoute(val source: String)
+
+/** Full-screen viewer over a FileSource, opened at [startId]. */
+@Serializable data class ViewerRoute(val source: String, val startId: Long)
+
+/** Selectable grid for a smart group or the Decide-later inbox. */
+@Serializable data class GroupRoute(val source: String)
 
 /** All files of one kind; [kind] is a FileKind name. */
 @Serializable data class KindRoute(val kind: String)

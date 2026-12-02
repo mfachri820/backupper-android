@@ -7,10 +7,12 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import io.github.mfachri820.backupper.data.db.AnalysisDao
 import io.github.mfachri820.backupper.data.db.AppDatabase
 import io.github.mfachri820.backupper.data.db.FileDao
 import io.github.mfachri820.backupper.data.db.TrashDao
 import io.github.mfachri820.backupper.data.db.TrayDao
+import io.github.mfachri820.backupper.data.db.VerdictDao
 import javax.inject.Singleton
 
 @Module
@@ -32,4 +34,10 @@ object DatabaseModule {
 
     @Provides
     fun provideTrashDao(db: AppDatabase): TrashDao = db.trashDao()
+
+    @Provides
+    fun provideVerdictDao(db: AppDatabase): VerdictDao = db.verdictDao()
+
+    @Provides
+    fun provideAnalysisDao(db: AppDatabase): AnalysisDao = db.analysisDao()
 }

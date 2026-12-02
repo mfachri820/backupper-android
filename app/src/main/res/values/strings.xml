@@ -232,4 +232,128 @@
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
+    <!-- Phase 3: smart groups, triage, viewer, importance -->
+    <string name="action_info">File details</string>
+    <string name="action_open_with">Open with another app</string>
+    <string name="action_save">Save</string>
+    <string name="action_select_extras">Select extra copies (keep the best one)</string>
+    <string name="action_toggle_keeper">Keep or delete this copy</string>
+    <string name="action_triage">Triage</string>
+    <string name="analyzing_duplicates">Looking for duplicates… %1$s / %2$s</string>
+    <string name="analyzing_classifying">Sorting out what matters… %1$s / %2$s</string>
+
+    <plurals name="files_count">
+        <item quantity="one">%1$s file</item>
+        <item quantity="other">%1$s files</item>
+    </plurals>
+    <plurals name="duplicate_count">
+        <item quantity="one">%1$d identical copy elsewhere</item>
+        <item quantity="other">%1$d identical copies elsewhere</item>
+    </plurals>
+    <plurals name="group_card_title">
+        <item quantity="one">%1$d copy of the same file · %2$s each</item>
+        <item quantity="other">%1$d copies of the same file · %2$s each</item>
+    </plurals>
+    <string name="group_card_hint">Tap a copy to choose what to keep. Delete removes the red ones.</string>
+    <string name="keeper_keep">Keep</string>
+    <string name="keeper_delete">Delete</string>
+
+    <string name="decision_keep">Keep</string>
+    <string name="decision_delete">Delete</string>
+    <string name="decision_ssd">SSD</string>
+    <string name="decision_later">Later</string>
+
+    <string name="triage_header">%1$s / %2$s · %3$s marked to free</string>
+    <string name="triage_done_title">All done</string>
+    <string name="triage_nothing">Nothing to sort here right now.</string>
+    <string name="triage_marked">%1$s marked to free</string>
+    <string name="triage_apply_now">Apply now</string>
+    <string name="triage_leave_in_tray">Leave in Tray</string>
+    <string name="viewer_decided">%1$s: %2$s</string>
+
+    <string name="inbox_title">Decide later</string>
+    <string name="inbox_desc">Files you put off and files Backupper isn\'t sure about.</string>
+    <string name="group_empty">Nothing left in this group.</string>
+    <string name="home_free_up_waiting">Suggestions appear after the first scan.</string>
+    <string name="home_free_up_nothing">Nothing to clean up right now. Nice!</string>
+
+    <string name="group_duplicates">Exact duplicates</string>
+    <string name="group_duplicates_desc">Identical copies of the same file. Keep one, free the rest.</string>
+    <string name="group_large">Large files</string>
+    <string name="group_large_desc">Files above your size threshold.</string>
+    <string name="group_big_videos">Biggest videos</string>
+    <string name="group_big_videos_desc">Your 50 largest videos.</string>
+    <string name="group_screenshots">Old screenshots</string>
+    <string name="group_screenshots_desc">Screenshots and screen recordings older than 30 days.</string>
+    <string name="group_old_downloads">Old downloads</string>
+    <string name="group_old_downloads_desc">Files in Download older than 90 days.</string>
+    <string name="group_apks">App installers</string>
+    <string name="group_apks_desc">APK files. Apps stay installed if you delete them.</string>
+    <string name="group_messenger_received">Messenger media</string>
+    <string name="group_messenger_received_desc">Photos, videos and files received in WhatsApp and Telegram.</string>
+    <string name="group_messenger_sent">Sent messenger media</string>
+    <string name="group_messenger_sent_desc">Copies of media you sent in WhatsApp. The originals are usually elsewhere.</string>
+    <string name="group_junk_files">Empty and temporary files</string>
+    <string name="group_junk_files_desc">Zero-byte files and leftover temporary downloads.</string>
+    <string name="group_likely_junk">Likely junk</string>
+    <string name="group_likely_junk_desc">Files the importance engine thinks you won\'t miss.</string>
+
+    <string name="label_keep">Likely important</string>
+    <string name="label_unsure">Unsure</string>
+    <string name="label_junk">Likely junk</string>
+
+    <string name="reason_locked">You locked this file</string>
+    <string name="reason_favorite">Starred as a favourite</string>
+    <string name="reason_camera">Taken with your camera</string>
+    <string name="reason_not_backed_up">Not backed up anywhere</string>
+    <string name="reason_backed_up">Backed up to your SSD</string>
+    <plurals name="reason_screenshot_old_days">
+        <item quantity="one">Screenshot, %1$d day old</item>
+        <item quantity="other">Screenshot, %1$d days old</item>
+    </plurals>
+    <plurals name="reason_screenshot_old_months">
+        <item quantity="one">Screenshot, older than %1$d month</item>
+        <item quantity="other">Screenshot, older than %1$d months</item>
+    </plurals>
+    <string name="reason_screenshot_recent">Recent screenshot</string>
+    <string name="reason_messenger_received">Received in a messenger</string>
+    <string name="reason_messenger_sent">Copy of something you sent</string>
+    <string name="reason_duplicate">Exact copy of another file you\'re keeping</string>
+    <string name="reason_apk">App installer, easy to download again</string>
+    <plurals name="reason_old_download_months">
+        <item quantity="one">Downloaded over %1$d month ago</item>
+        <item quantity="other">Downloaded over %1$d months ago</item>
+    </plurals>
+    <string name="reason_temp">Empty or temporary file</string>
+    <string name="reason_keyword">Name contains \"%1$s\"</string>
+    <string name="reason_document">Document</string>
+    <string name="reason_large">Large file</string>
+    <string name="reason_user_pattern">You usually keep files like this</string>
+    <string name="reason_jev_category">Jev: likely %1$s</string>
+    <string name="reason_jev_safe">Jev: %1$d%% safe to delete</string>
+
+    <string name="category_personal">personal photo or video</string>
+    <string name="category_screenshot">screenshot</string>
+    <string name="category_forwarded">forwarded media or meme</string>
+    <string name="category_identity">ID or legal document</string>
+    <string name="category_receipt">receipt or bill</string>
+    <string name="category_work">work or study file</string>
+    <string name="category_installer">installer or temporary file</string>
+    <string name="category_downloaded">downloaded media</string>
+    <string name="category_other">other file</string>
+
+    <string name="settings_cleanup_section">Cleanup suggestions</string>
+    <string name="settings_large_file">Large files start at:</string>
+    <string name="settings_mb">%1$d MB</string>
+    <string name="settings_keeper_rule">For duplicates, keep:</string>
+    <string name="keeper_prefer_camera">Camera copy</string>
+    <string name="keeper_newest">Newest</string>
+    <string name="keeper_oldest">Oldest</string>
+    <string name="keeper_resolution">Highest resolution</string>
+    <string name="settings_keywords">Always keep files whose name contains (comma-separated):</string>
+    <string name="settings_gestures_section">Triage gestures</string>
+    <string name="swipe_left">Swipe left ←</string>
+    <string name="swipe_right">Swipe right →</string>
+    <string name="swipe_up">Swipe up ↑</string>
+    <string name="swipe_down">Swipe down ↓</string>
 </resources>

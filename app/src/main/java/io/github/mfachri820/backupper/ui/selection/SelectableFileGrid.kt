@@ -113,6 +113,8 @@ fun SelectableFileGrid(
     onToggleLock: (FileEntity) -> Unit,
     modifier: Modifier = Modifier,
     emptyText: String? = null,
+    /** Tap outside selection mode. Null shows the details dialog instead. */
+    onOpen: ((FileEntity) -> Unit)? = null,
     gridState: LazyGridState = rememberLazyGridState(),
 ) {
     var details by remember { mutableStateOf<FileEntity?>(null) }
@@ -265,6 +267,8 @@ fun SelectableFileGrid(
                             if (selection.active) {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onToggle(file.id)
+                            } else if (onOpen != null) {
+                                onOpen(file)
                             } else {
                                 details = file
                             }

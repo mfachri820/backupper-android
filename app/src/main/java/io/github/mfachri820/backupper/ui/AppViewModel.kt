@@ -34,7 +34,7 @@ class AppViewModel @Inject constructor(
         val last = scanner.state.value
         val recentlyScanned = last is ScanState.Done &&
             SystemClock.elapsedRealtime() - last.finishedAtElapsed < RESCAN_COOLDOWN_MS
-        if (last !is ScanState.Running && !recentlyScanned) scanner.requestScan()
+        if (last !is ScanState.Running && last !is ScanState.Analyzing && !recentlyScanned) scanner.requestScan()
     }
 
     override fun onCleared() {

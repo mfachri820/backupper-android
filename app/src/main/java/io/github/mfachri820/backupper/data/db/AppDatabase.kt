@@ -10,14 +10,16 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * (never fallbackToDestructiveMigration): the Tray and the Trash restore index live here.
  */
 @Database(
-    entities = [FileEntity::class, TrayItemEntity::class, TrashItemEntity::class],
-    version = 3,
+    entities = [FileEntity::class, TrayItemEntity::class, TrashItemEntity::class, VerdictEntity::class],
+    version = 4,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun fileDao(): FileDao
     abstract fun trayDao(): TrayDao
     abstract fun trashDao(): TrashDao
+    abstract fun verdictDao(): VerdictDao
+    abstract fun analysisDao(): AnalysisDao
 
     companion object {
         const val NAME = "backupper.db"
@@ -75,6 +77,33 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+        /** v4 (Phase 3): "reviewed" state and cached importance verdicts. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE files ADD COLUMN reviewedAt INTEGER")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `verdicts` (
+                        `fileId` INTEGER NOT NULL,
+                        `label` TEXT NOT NULL,
+                        `importance` REAL NOT NULL,
+                        `category` TEXT,
+                        `confidence` REAL NOT NULL,
+                        `reasons` TEXT NOT NULL,
+                        `source` TEXT NOT NULL,
+                        `engineVersion` TEXT NOT NULL,
+                        `fileSize` INTEGER NOT NULL,
+                        `fileModifiedAt` INTEGER NOT NULL,
+                        `computedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`fileId`),
+                        FOREIGN KEY(`fileId`) REFERENCES `files`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_verdicts_label` ON `verdicts` (`label`)")
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
     }
 }

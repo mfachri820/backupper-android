@@ -17,7 +17,15 @@ import io.github.mfachri820.backupper.domain.FileSort
 import io.github.mfachri820.backupper.domain.SelectionRule
 import io.github.mfachri820.backupper.domain.TrayAction
 import io.github.mfachri820.backupper.storage.Volumes
+import io.github.mfachri820.backupper.data.FileSourceResolver
+import io.github.mfachri820.backupper.data.SettingsRepository
+import io.github.mfachri820.backupper.domain.DuplicateCandidate
+import io.github.mfachri820.backupper.domain.DuplicateKeeper
+import io.github.mfachri820.backupper.domain.FileSource
+import io.github.mfachri820.backupper.domain.KeeperRule
+import io.github.mfachri820.backupper.domain.SmartGroup
 import io.github.mfachri820.backupper.ui.navigation.FolderRoute
+import io.github.mfachri820.backupper.ui.navigation.GroupRoute
 import io.github.mfachri820.backupper.ui.navigation.KindRoute
 import io.github.mfachri820.backupper.ui.selection.SelectionController
 import io.github.mfachri820.backupper.ui.selection.SelectionState
@@ -64,6 +72,9 @@ abstract class FileListViewModel(
     val selection = SelectionController(viewModelScope, tray, messages, strings)
     private val trayActions = tray.observeActions()
 
+    /** What this list shows, so the viewer and triage can open the same set. */
+    abstract val source: FileSource
+
     protected abstract fun folders(): Flow<List<FolderTotal>>
     protected abstract fun files(sort: FileSort): Flow<List<FileEntity>>
 
@@ -107,6 +118,7 @@ class FolderViewModel @Inject constructor(
 ) : FileListViewModel(FileSort.DATE, FileLayout.LIST, repository, tray, messages, strings) {
 
     val path: String = savedStateHandle.toRoute<FolderRoute>().path
+    override val source: FileSource = FileSource.Folder(path)
 
     override fun folders() = repository.observeSubfolders(Volumes.PRIMARY, path)
     override fun files(sort: FileSort) = repository.observeFilesIn(Volumes.PRIMARY, path, sort)
@@ -128,9 +140,60 @@ class KindViewModel @Inject constructor(
     strings,
 ) {
     val kind: FileKind = FileKind.valueOf(savedStateHandle.toRoute<KindRoute>().kind)
+    override val source: FileSource = FileSource.Kind(kind)
 
     override fun folders() = flowOf(emptyList<FolderTotal>())
     override fun files(sort: FileSort) = repository.observeFilesOfKind(kind, sort)
+}
+
+/** A smart group or the Decide-later inbox as a selectable grid. */
+@HiltViewModel
+class GroupViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val resolver: FileSourceResolver,
+    private val settings: SettingsRepository,
+    repository: FileIndexRepository,
+    tray: TrayRepository,
+    messages: MessageBus,
+    strings: Strings,
+) : FileListViewModel(
+    resolver.defaultSort(FileSource.decode(savedStateHandle.toRoute<GroupRoute>().source)),
+    groupLayout(FileSource.decode(savedStateHandle.toRoute<GroupRoute>().source)),
+    repository,
+    tray,
+    messages,
+    strings,
+) {
+    override val source: FileSource = FileSource.decode(savedStateHandle.toRoute<GroupRoute>().source)
+
+    override fun folders() = flowOf(emptyList<FolderTotal>())
+    override fun files(sort: FileSort) = resolver.observe(source, sort)
+
+    val isDuplicates: Boolean get() = source == FileSource.Group(SmartGroup.DUPLICATES)
+
+    /** Brief 5.2 duplicate rules: select every copy except the one the keeper rule keeps. */
+    fun selectDuplicateExtras(rule: KeeperRule? = null) {
+        viewModelScope.launch {
+            val keeperRule = rule ?: settings.current().keeperRule
+            val extras = uiState.value.files.groupBy { it.fullHash }.values
+                .filter { it.size > 1 }
+                .flatMap { copies ->
+                    DuplicateKeeper.extras(
+                        copies.map { DuplicateCandidate(it.id, it.parentPath, it.modifiedAt, it.width, it.height, it.isLocked) },
+                        keeperRule,
+                    )
+                }
+            selection.set(extras.toSet())
+        }
+    }
+}
+
+private fun groupLayout(source: FileSource): FileLayout = when (source) {
+    is FileSource.Group -> when (source.group) {
+        SmartGroup.SCREENSHOTS, SmartGroup.MESSENGER_RECEIVED, SmartGroup.MESSENGER_SENT, SmartGroup.BIG_VIDEOS -> FileLayout.GRID
+        else -> FileLayout.LIST
+    }
+    else -> FileLayout.LIST
 }
 
 private fun kindLayout(kindName: String): FileLayout =

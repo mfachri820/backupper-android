@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mfachri820.backupper.R
 import io.github.mfachri820.backupper.domain.FileKind
 import io.github.mfachri820.backupper.domain.FileLayout
+import io.github.mfachri820.backupper.domain.FileSource
 import io.github.mfachri820.backupper.ui.files.countAndSize
 import io.github.mfachri820.backupper.ui.files.formatCount
 import io.github.mfachri820.backupper.ui.files.labelRes
@@ -42,6 +43,7 @@ import io.github.mfachri820.backupper.ui.selection.SelectionScaffold
 fun BrowseScreen(
     onOpenFolder: (String) -> Unit,
     onOpenKind: (FileKind) -> Unit,
+    onOpenFile: (FileSource, Long) -> Unit,
     viewModel: BrowseViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -55,7 +57,7 @@ fun BrowseScreen(
         onAddToTray = viewModel.selection::addToTray,
         normalTopBar = { SearchField(state.query, viewModel::setQuery) },
     ) { modifier ->
-        BrowseBody(state, viewModel, onOpenFolder, onOpenKind, modifier)
+        BrowseBody(state, viewModel, onOpenFolder, onOpenKind, onOpenFile, modifier)
     }
 }
 
@@ -88,6 +90,7 @@ private fun BrowseBody(
     viewModel: BrowseViewModel,
     onOpenFolder: (String) -> Unit,
     onOpenKind: (FileKind) -> Unit,
+    onOpenFile: (FileSource, Long) -> Unit,
     modifier: Modifier,
 ) {
     Column(modifier) {
@@ -111,6 +114,7 @@ private fun BrowseBody(
                 onFolderClick = {},
                 onToggleLock = viewModel::toggleLock,
                 emptyText = stringResource(R.string.search_empty),
+                onOpen = { onOpenFile(FileSource.Search(state.query.trim()), it.id) },
             )
             return@Column
         }
@@ -141,6 +145,7 @@ private fun BrowseBody(
                 onFolderClick = { onOpenFolder(it.name) },
                 onToggleLock = viewModel::toggleLock,
                 emptyText = stringResource(R.string.index_empty),
+                onOpen = { onOpenFile(FileSource.Folder(""), it.id) },
             )
             BrowseTab.KINDS -> LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
                 items(state.kinds, key = { it.kind }) { total ->

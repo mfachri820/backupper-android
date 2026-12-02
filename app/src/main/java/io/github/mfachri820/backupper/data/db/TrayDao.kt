@@ -44,6 +44,9 @@ interface TrayDao {
     @Upsert
     suspend fun upsert(items: List<TrayItemEntity>)
 
+    @Query("SELECT * FROM tray_items WHERE fileId IN (:fileIds)")
+    suspend fun itemsFor(fileIds: List<Long>): List<TrayItemEntity>
+
     @Query("UPDATE tray_items SET `action` = :action WHERE fileId IN (:fileIds)")
     suspend fun setAction(fileIds: List<Long>, action: TrayAction)
 

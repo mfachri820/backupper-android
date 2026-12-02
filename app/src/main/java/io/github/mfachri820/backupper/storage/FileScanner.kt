@@ -30,6 +30,7 @@ import kotlin.coroutines.coroutineContext
 sealed interface ScanState {
     data object Idle : ScanState
     data class Running(val filesSeen: Int) : ScanState
+    data class Analyzing(val stage: AnalysisStage, val done: Int, val total: Int) : ScanState
     data class Done(
         val filesSeen: Int,
         val added: Int,
@@ -54,6 +55,7 @@ class FileScanner @Inject constructor(
     private val db: AppDatabase,
     private val fileDao: FileDao,
     private val mediaStoreReader: MediaStoreReader,
+    private val postScan: PostScanProcessor,
     @IoDispatcher private val io: CoroutineDispatcher,
     @ApplicationScope private val appScope: CoroutineScope,
 ) {
@@ -125,6 +127,14 @@ class FileScanner @Inject constructor(
             flushSeen(seenIds, scanId)
             flushWrites(writes)
             val removed = fileDao.deleteNotSeenIn(Volumes.PRIMARY, scanId)
+
+            // Duplicates and importance labels. A failure here must not hide the fresh index.
+            try {
+                postScan.analyze { stage, done, total -> _state.value = ScanState.Analyzing(stage, done, total) }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.e(TAG, "Analysis failed", e)
+            }
 
             val duration = SystemClock.elapsedRealtime() - started
             _state.value = ScanState.Done(seen, added, updated, removed, duration, SystemClock.elapsedRealtime())

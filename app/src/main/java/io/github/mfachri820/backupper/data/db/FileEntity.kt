@@ -58,6 +58,11 @@ data class FileEntity(
     // Bookkeeping
     val firstSeenAt: Long,
     val lastSeenScanId: Long,
+    /**
+     * When the user chose Keep (triage/viewer). Reviewed files leave cleanup suggestions.
+     * The scanner rewrites changed files without it, so a modified file is suggested again.
+     */
+    val reviewedAt: Long? = null,
 )
 
 /** The columns the incremental scanner needs to decide whether a file changed. */

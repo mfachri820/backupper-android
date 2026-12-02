@@ -5,7 +5,10 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.mfachri820.backupper.data.DeviceStorage
 import io.github.mfachri820.backupper.data.FileIndexRepository
+import io.github.mfachri820.backupper.data.SmartGroupRepository
+import io.github.mfachri820.backupper.data.SmartGroupSummary
 import io.github.mfachri820.backupper.data.StorageRepository
+import io.github.mfachri820.backupper.data.db.GroupTotal
 import io.github.mfachri820.backupper.data.db.KindTotal
 import io.github.mfachri820.backupper.data.db.TrashDao
 import io.github.mfachri820.backupper.data.db.TrashTotal
@@ -29,6 +32,8 @@ data class HomeUiState(
     val kindTotals: List<KindTotal> = emptyList(),
     val scan: ScanState = ScanState.Idle,
     val trash: TrashTotal = TrashTotal(0, 0),
+    val groups: List<SmartGroupSummary> = emptyList(),
+    val inbox: GroupTotal = GroupTotal(0, 0),
 )
 
 @HiltViewModel
@@ -37,11 +42,12 @@ class HomeViewModel @Inject constructor(
     private val storageRepository: StorageRepository,
     scanner: FileScanner,
     trashDao: TrashDao,
+    smartGroups: SmartGroupRepository,
 ) : ViewModel() {
 
     private val storage = MutableStateFlow<DeviceStorage?>(null)
 
-    val uiState: StateFlow<HomeUiState> = combine(
+    private val base = combine(
         storage,
         fileIndexRepository.observeSummary(),
         fileIndexRepository.observeKindTotals(),
@@ -56,7 +62,14 @@ class HomeViewModel @Inject constructor(
             scan = scan,
             trash = trash,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+    }
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        base,
+        smartGroups.observeSummaries(),
+        smartGroups.observeInboxTotal(),
+    ) { b, groups, inbox -> b.copy(groups = groups, inbox = inbox) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     init {
         refreshStorage()

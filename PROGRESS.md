@@ -2,10 +2,10 @@
 
 | Phase | Status |
 |---|---|
-| 0 · Setup | ✅ Code complete; waiting for the first green CI run and an install on the phone |
-| 1 · Index and browse | ⏳ Not started |
-| 2 · Selection, Tray and Trash | ⏳ |
-| 3 · Smart groups and triage | ⏳ |
+| 0 · Setup | ✅ CI green |
+| 1 · Index and browse | ✅ CI green |
+| 2 · Selection, Tray and Trash | ✅ CI green |
+| 3 · Smart groups and triage | 🔄 Code complete, CI pending |
 | 4 · SSD backup | ⏳ |
 | 5 · Jev | ⏳ |
 | 6 · Polish | ⏳ |
@@ -28,6 +28,14 @@
 | 2026-12-02 | No Gradle wrapper yet; CI installs Gradle 9.9.3 | Generating the wrapper needs a local Gradle/SDK. Add it when local builds are set up. |
 | 2026-12-02 | Shared debug signing key via the `DEBUG_KEYSTORE_BASE64` CI secret | Without it every CI build has a new key, so updates would need an uninstall, which wipes app data. |
 | 2026-12-02 | Sizes use SI units (1 GB = 10⁹ bytes) | Matches Android Settings, which Phase 1 must agree with. |
+| 2026-12-02 | User asked to build all phases in one go (no stop after each phase) | Overrides PROMPT.md §0.2 / §11 "stop and wait". Each phase still ends with green CI + commit. |
+| 2026-12-02 | `compileSdk` 37.2 (minor API level) | Compose 1.13 requires compiling against API 37.1+. |
+| 2026-12-02 | CI errors are re-published as annotations | Raw job logs need sign-in; annotations are public, so failures can be read without the user's token. |
+| 2026-12-02 | Phase 1 indexes the primary shared storage only | External SSDs are handled by the backup engine (Phase 4); SD cards can be added later. |
+| 2026-12-02 | Hashes use SHA-256 (platform MessageDigest) | No extra dependency; hardware-accelerated on ARMv8. xxHash would need a library. |
+| 2026-12-02 | Triage "↑ SSD" stages **Move to SSD** | Triage is about freeing space; Move only runs after a hash-verified copy (Phase 4). |
+| 2026-12-02 | Decide-later inbox = Tray items marked Later + unreviewed UNSURE files | No separate table; the Tray already persists "Later" decisions. |
+| 2026-12-02 | Empty folders and Similar/burst photos are not in Phase 3 groups | Empty folders need a directory pass; similar photos are scheduled for Phase 6 in the brief. |
 
 Library versions (checked 2026-12-02): see `gradle/libs.versions.toml`.
 
@@ -41,7 +49,7 @@ Library versions (checked 2026-12-02): see `gradle/libs.versions.toml`.
 - StrictMode in debug builds. All UI text in `strings.xml`. Adaptive launcher icon.
 - README (CI APK download, sideloading, signing), CLAUDE.md, `.gitignore`, GitHub Actions workflow.
 
-**Not verified yet:** CI has not run (repository not on GitHub yet).
+CI: green (Actions run #3).
 
 ### Phone test checklist (Phase 0)
 
@@ -52,3 +60,59 @@ Library versions (checked 2026-12-02): see `gradle/libs.versions.toml`.
 - [ ] Each "Preview other screens" button opens its screen; the back arrow and the system back gesture both return to Home.
 - [ ] Rotate the phone and come back: no crash, the current tab is kept.
 - [ ] Install a second CI build over the first (after the keystore secret is set): it updates without "App not installed".
+
+## Phase 1 · Index and browse
+
+**Done:** All files access gate (re-checked on resume), incremental scanner (MediaStore metadata + NIO walk, skips
+Android/data, Android/obb and the trash folder, removes vanished files), MediaStore observer, storage overview
+(StorageStatsManager, per-kind breakdown, "Apps, system and other"), Browse (folders/kinds tabs, search),
+folder and kind screens with list/grid and sorting, Coil thumbnails incl. video frames.
+
+### Phone test checklist (Phase 1)
+- [ ] First launch shows "Backupper needs access to your files"; the button opens the system toggle; returning unlocks the app.
+- [ ] Turning the permission off in Settings and coming back shows the gate again (no crash).
+- [ ] Home: "X used of Y" matches Settings › Battery and device care › Storage within a few percent.
+- [ ] Indexing progress appears, then "Index up to date · N files". Note how long the first scan took: ______
+- [ ] Re-open the app: the rescan finishes in a few seconds.
+- [ ] Browse › Folders: DCIM, Download, … with sizes; open folders; thumbnails for photos and videos.
+- [ ] Browse › Kinds: each kind opens; images/videos default to a grid; sort and list/grid toggles work.
+- [ ] Search finds files by part of their name.
+- [ ] Take a photo, come back: it appears within a few seconds.
+
+## Phase 2 · Selection, Tray and Trash
+
+**Done:** long-press selection with drag range + edge auto-scroll, tap toggle, hold-to-peek, month headers select
+groups, select all / invert / select by rule (size, age, kind, extension; locked never selected), Tray in Room with
+Delete / Copy / Move / Later, global Tray bar, Tray review (change, remove, clear group), Apply → Trash by rename
+with Undo snackbar (10 s), permanent delete behind a second confirmation, Trash screen (restore, delete, empty,
+retention), daily purge worker, lock/unlock.
+
+### Phone test checklist (Phase 2)
+- [ ] In a big folder, long-press a photo and drag down: a range selects; near the bottom edge the grid auto-scrolls.
+- [ ] In selection mode, press and hold a photo without moving: a large peek appears and closes on release.
+- [ ] Tap a month header: the whole month toggles. The counter shows "N selected · size".
+- [ ] Select by rule "larger than 50 MB": only big files are selected.
+- [ ] Select ~500 files in a few seconds → Delete → the Tray bar shows "500 items · X to free".
+- [ ] Tray › Apply › Move to Trash: files disappear from Gallery; Undo in the snackbar brings them back.
+- [ ] Trash shows the size prominently; Restore puts a file back in its folder; Empty now frees space.
+- [ ] Lock a file (details › Lock): it can't be staged for Delete and rules skip it.
+
+## Phase 3 · Smart groups and triage
+
+**Done:** duplicates (size → 64 KB head+tail hash → full SHA-256, cached), rule-based importance classifier with
+reasons and safety overrides, Home "Free up space" cards sorted by size (duplicates, large, biggest videos, old
+screenshots, old downloads, APKs, messenger received/sent, empty/temp, likely junk) with Review and Triage,
+Decide-later inbox, swipe triage (← Delete, → Keep, ↑ SSD, ↓ Later, remappable; buttons; unlimited undo; duplicate
+group cards with keeper picking; summary with Apply now / Leave in Tray), viewer with swipe between files and
+Keep/Delete/Later/SSD, "Open with", settings for thresholds, keeper rule, keywords and gestures.
+
+### Phone test checklist (Phase 3)
+- [ ] After the scan, Home lists cleanup cards sorted by size, each with a sensible count and size.
+- [ ] Old screenshots › Triage: swipe left/right/up/down; the header counts "23 / 140 · X marked to free".
+- [ ] Undo several times: cards come back in order and the Tray shrinks accordingly.
+- [ ] Finish a stack: the summary offers Apply now / Leave in Tray.
+- [ ] Exact duplicates › Triage: a group card preselects the camera copy as keeper; tap copies to change.
+- [ ] Each card shows a label (Likely important / Unsure / Likely junk) with reasons that make sense.
+- [ ] Decide later card on Home shows files you swiped down plus "Unsure" files.
+- [ ] Tap a photo outside selection mode: the viewer opens; swipe between photos; Keep/Delete/Later/SSD work.
+- [ ] Settings › Triage gestures: swap left/right; triage follows the new mapping.
