@@ -13,47 +13,47 @@ interface TrayDao {
 
     @Query(
         """
-        SELECT f.*, t.action AS trayAction, t.addedAt AS trayAddedAt
+        SELECT f.*, t.`action` AS trayAction, t.addedAt AS trayAddedAt
         FROM tray_items t JOIN files f ON f.id = t.fileId
-        ORDER BY t.action, f.sizeBytes DESC
+        ORDER BY t.`action`, f.sizeBytes DESC
         """,
     )
     fun observeEntries(): Flow<List<TrayEntry>>
 
     @Query(
         """
-        SELECT f.*, t.action AS trayAction, t.addedAt AS trayAddedAt
+        SELECT f.*, t.`action` AS trayAction, t.addedAt AS trayAddedAt
         FROM tray_items t JOIN files f ON f.id = t.fileId
-        WHERE t.action = :action
+        WHERE t.`action` = :action
         """,
     )
     suspend fun entriesWithAction(action: TrayAction): List<TrayEntry>
 
     @Query(
         """
-        SELECT t.action AS action, COUNT(*) AS itemCount, COALESCE(SUM(f.sizeBytes), 0) AS totalBytes
+        SELECT t.`action` AS `action`, COUNT(*) AS itemCount, COALESCE(SUM(f.sizeBytes), 0) AS totalBytes
         FROM tray_items t JOIN files f ON f.id = t.fileId
-        GROUP BY t.action
+        GROUP BY t.`action`
         """,
     )
     fun observeTotals(): Flow<List<TrayActionTotal>>
 
-    @Query("SELECT fileId, action FROM tray_items")
+    @Query("SELECT fileId, `action` FROM tray_items")
     fun observeActions(): Flow<List<TrayIdAction>>
 
     @Upsert
     suspend fun upsert(items: List<TrayItemEntity>)
 
-    @Query("UPDATE tray_items SET action = :action WHERE fileId IN (:fileIds)")
+    @Query("UPDATE tray_items SET `action` = :action WHERE fileId IN (:fileIds)")
     suspend fun setAction(fileIds: List<Long>, action: TrayAction)
 
     @Query("DELETE FROM tray_items WHERE fileId IN (:fileIds)")
     suspend fun remove(fileIds: List<Long>)
 
-    @Query("DELETE FROM tray_items WHERE fileId = :fileId AND action IN ('DELETE', 'MOVE_TO_SSD')")
+    @Query("DELETE FROM tray_items WHERE fileId = :fileId AND `action` IN ('DELETE', 'MOVE_TO_SSD')")
     suspend fun removeDestructive(fileId: Long)
 
-    @Query("DELETE FROM tray_items WHERE action = :action")
+    @Query("DELETE FROM tray_items WHERE `action` = :action")
     suspend fun clearAction(action: TrayAction)
 
     @Query("DELETE FROM tray_items")
