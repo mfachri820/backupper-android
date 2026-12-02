@@ -1,0 +1,28 @@
+# Gradle / build output
+.gradle/
+.kotlin/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local machine config (contains the SDK path) — never commit
+local.properties
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Signing keys and secrets — never commit
+keystore/
+*.jks
+*.keystore
+*.p12
+*.pem
+secrets.properties
+.env
+
+# Logs
+*.log
