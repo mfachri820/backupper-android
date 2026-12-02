@@ -32,7 +32,7 @@ jobs:
           set -u
           mkdir -p "$RUNNER_TEMP/out"
           # version:commit — the commit where each database version first shipped.
-          for pair in 1:61d087a 2:82cf131 3:aa7817b 4:338ed78 5:f07fccd 6:28abcd3 7:HEAD; do
+          for pair in 1:61d087a 2:82cf131 3:aa7817b 4:338ed78 5:f07fccd 6:28abcd3 7:$GITHUB_SHA; do
             v=${pair%%:*}; c=${pair#*:}
             git checkout -q --force "$c"
             # Phase 0 predates the compileSdk fix; patch it so KSP can run.
@@ -45,5 +45,14 @@ jobs:
           done
           git checkout -q --force "$GITHUB_SHA"
           ls -l "$RUNNER_TEMP/out"
-          payload=$(tar czf - -C "$RUNNER_TEMP/out" . | base64 -w0)
-          echo "::notice title=room-schemas::SCHEMAS_B64_START${payload}SCHEMAS_B64_END"
+          # Annotations are cut at ~4 KB, so publish each schema as gzip+base64 in <=3500-char chunks.
+          for f in "$RUNNER_TEMP"/out/*.json; do
+            v=$(basename "$f" .json)
+            b=$(gzip -9c "$f" | base64 -w0)
+            n=0
+            while [ -n "$b" ]; do
+              echo "::notice title=schema-$v-$n::SCHEMA[$v][$n]${b:0:3500}[END]"
+              b=${b:3500}
+              n=$((n+1))
+            done
+          done

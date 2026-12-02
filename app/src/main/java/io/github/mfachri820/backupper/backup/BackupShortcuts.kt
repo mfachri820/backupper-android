@@ -1,5 +1,6 @@
 package io.github.mfachri820.backupper.backup
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -40,6 +41,8 @@ class BackupTileService : TileService() {
         }
     }
 
+    // The Intent overload is only used below Android 14, where it is the supported API.
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     override fun onClick() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startActivityAndCollapse(backupNowIntent(this))

@@ -50,6 +50,26 @@ uninstalling deletes the Tray and the Trash restore index. Set up the secret ins
 2. GitHub → repository **Settings → Secrets and variables → Actions → New repository secret**,
    name `DEBUG_KEYSTORE_BASE64`, paste the value.
 
+## Running the on-device tests (optional)
+
+Unit tests run on every CI build. The instrumented tests (Trash move/restore, incremental rescans,
+Room migrations) need a phone. Download `backupper-androidTest-<n>` and `backupper-debug-<n>` from the
+same Actions run, unzip both, then:
+
+```powershell
+& "E:\Apps\Android ADB\platform-tools-latest-windows\platform-tools\adb.exe" install -r app-debug.apk
+```
+
+```powershell
+& "E:\Apps\Android ADB\platform-tools-latest-windows\platform-tools\adb.exe" install -r app-debug-androidTest.apk
+```
+
+```powershell
+& "E:\Apps\Android ADB\platform-tools-latest-windows\platform-tools\adb.exe" shell am instrument -w io.github.mfachri820.backupper.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+They only touch an app-private test folder, never your real files.
+
 ## Building locally (optional)
 
 Local builds need the Android SDK, which this PC doesn't have yet. Install Android Studio
