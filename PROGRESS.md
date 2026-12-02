@@ -8,7 +8,7 @@
 | 3 · Smart groups and triage | ✅ CI green |
 | 4 · SSD backup | ✅ CI green (engine tests pass) |
 | 5 · Jev | ✅ CI green |
-| 6 · Polish | 🔄 Code complete, CI pending |
+| 6 · Polish | ✅ CI green (performance not yet measured on the phone) |
 
 ## Target setup
 
