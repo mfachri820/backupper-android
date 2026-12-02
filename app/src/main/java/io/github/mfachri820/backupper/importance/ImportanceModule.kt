@@ -8,7 +8,7 @@ import dagger.hilt.components.SingletonComponent
 @Module
 @InstallIn(SingletonComponent::class)
 object ImportanceModule {
-    /** Phase 3: rules only. Phase 5 replaces this with the composite (rules + Jev) classifier. */
+    /** The offline rules (brief 6.2), always on. Jev is layered on top by JevRunner. */
     @Provides
-    fun provideClassifier(): ImportanceClassifier = RuleBasedClassifier()
+    fun provideRules(): RuleBasedClassifier = RuleBasedClassifier()
 }

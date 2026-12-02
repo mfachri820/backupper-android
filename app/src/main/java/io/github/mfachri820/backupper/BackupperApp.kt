@@ -11,6 +11,7 @@ import coil3.video.VideoFrameDecoder
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
+import io.github.mfachri820.backupper.importance.jev.JevRunner
 import io.github.mfachri820.backupper.storage.TrashPurgeWorker
 import javax.inject.Inject
 import okio.Path.Companion.toOkioPath
@@ -19,6 +20,7 @@ import okio.Path.Companion.toOkioPath
 class BackupperApp : Application(), SingletonImageLoader.Factory, Configuration.Provider {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
+    @Inject lateinit var jevRunner: JevRunner
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
@@ -27,6 +29,7 @@ class BackupperApp : Application(), SingletonImageLoader.Factory, Configuration.
         if (BuildConfig.DEBUG) enableStrictMode()
         super.onCreate()
         TrashPurgeWorker.schedule(this)
+        jevRunner.startAutoScheduling()
     }
 
     /** Thumbnails: memory + disk caches, video frames, decoded at display size (Coil's default). */

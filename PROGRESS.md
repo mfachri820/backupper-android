@@ -6,8 +6,8 @@
 | 1 · Index and browse | ✅ CI green |
 | 2 · Selection, Tray and Trash | ✅ CI green |
 | 3 · Smart groups and triage | ✅ CI green |
-| 4 · SSD backup | 🔄 Code complete, CI pending |
-| 5 · Jev | ⏳ |
+| 4 · SSD backup | ✅ CI green (engine tests pass) |
+| 5 · Jev | 🔄 Code complete, CI pending |
 | 6 · Polish | ⏳ |
 
 ## Target setup
@@ -39,6 +39,10 @@
 | 2026-12-02 | Background drive connection → notification with "Back up now" that opens the app | Android 12+ blocks starting foreground services from the background; a notification tap is allowed. |
 | 2026-12-02 | FAT32 detected from /proc/mounts (vfat → 4 GiB limit) | No public API exposes the filesystem type; unknown filesystems get no limit and a write error is reported per file. |
 | 2026-12-02 | Plans (keep recent N days, custom folders) and drive browse/restore deferred to Phase 6 | As the brief's phase table says; Phase 4 has one plan: chosen source folders, Copy mode. |
+| 2026-12-02 | Jev API checked against docs.typesafe.ai: `instructions` optional, `noul` has no confidence, responses add `usage`; score range is 0…(levels−1) | Score normalised by the `legend` size; everything else matches the brief. |
+| 2026-12-02 | Jev file names are **off** by default | Privacy first (brief 6.4); turn on in Settings › Importance engine. |
+| 2026-12-02 | Jev runs only in a WorkManager job; rules run during every scan | A scan must never wait for the network; cached Jev answers survive rescans while the file is unchanged. |
+| 2026-12-02 | Learning = folder + kind patterns: ≥3 decisions on junk/unsure suggestions with ≥80 % kept | Simple, visible in Settings, resettable (brief 6.5). |
 | 2026-12-02 | Empty folders and Similar/burst photos are not in Phase 3 groups | Empty folders need a directory pass; similar photos are scheduled for Phase 6 in the brief. |
 
 Library versions (checked 2026-12-02): see `gradle/libs.versions.toml`.
@@ -148,3 +152,25 @@ full disk, name sanitising, guard outside /Backupper/.
 - [ ] Tray: stage a few **test** files as Move to SSD, "Send to …": they appear on the drive and disappear from the phone.
 - [ ] Close the app, unplug and replug the drive: a "… connected · Back up now" notification appears; its action starts the backup.
 - [ ] After a backup: "Open storage settings to eject" opens Settings.
+
+## Phase 5 · Jev
+
+**Done:** request builder and answer mapping checked against the official API (score normalised by the legend,
+JUNK/KEEP/UNSURE thresholds editable, reasons written by our code, safety overrides last); OkHttp client with
+configurable base URL and model, Bearer auth, exponential backoff on 429/529/5xx, no retry on 4xx; key stored
+only as Android Keystore AES-GCM ciphertext; opt-in with a plain-language explanation; "Send file names" toggle
+(names truncated to 120 chars and stripped of control characters); background classification (WorkManager,
+Wi-Fi/charging constraints, 4 requests at a time, progress "Classified N / M"); only uncertain files are sent;
+"Ask Jev" on any group; turning Jev off drops Jev verdicts and rescans with the rules; decision log with
+learned keep-patterns, "Suggestions matched your choice X%" and reset; optional weekly Decide-later reminder.
+
+Tests: request bucketing and privacy, name truncation, score normalisation, label thresholds, safety overrides,
+missing answers, MockWebServer (Bearer header, 429 retry, 401 not retried).
+
+### Phone test checklist (Phase 5)
+- [ ] Settings › Importance engine › Use Jev: the explanation appears; turn it on and save your API key.
+- [ ] "Classify now" shows "Classified N / M"; afterwards some cards show "Jev: likely …" and "Jev: N% safe to delete".
+- [ ] Uncertain files land in Decide later.
+- [ ] Turn Jev off: Jev reasons disappear after the rescan; rule suggestions still work.
+- [ ] Keep 3+ screenshots from the same folder that were suggested as junk: Settings shows the learned pattern; they stop being suggested. "Forget what was learned" undoes it.
+- [ ] With "Send file names" off, nothing about the name is sent (verify by reading the request list if you use a proxy — optional).

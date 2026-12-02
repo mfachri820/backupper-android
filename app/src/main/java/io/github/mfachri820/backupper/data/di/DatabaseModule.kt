@@ -42,5 +42,8 @@ object DatabaseModule {
     fun provideAnalysisDao(db: AppDatabase): AnalysisDao = db.analysisDao()
 
     @Provides
+    fun provideDecisionDao(db: AppDatabase): io.github.mfachri820.backupper.data.db.DecisionDao = db.decisionDao()
+
+    @Provides
     fun provideBackupDao(db: AppDatabase): io.github.mfachri820.backupper.data.db.BackupDao = db.backupDao()
 }

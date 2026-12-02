@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -160,18 +161,20 @@ class GroupViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val resolver: FileSourceResolver,
     private val settings: SettingsRepository,
+    private val jev: io.github.mfachri820.backupper.importance.jev.JevRunner,
+    jevSettings: io.github.mfachri820.backupper.importance.jev.JevSettingsRepository,
     repository: FileIndexRepository,
     tray: TrayRepository,
-    messages: MessageBus,
-    strings: Strings,
+    private val messagesBus: MessageBus,
+    private val stringsRes: Strings,
     backedUp: BackedUpRepository,
 ) : FileListViewModel(
     resolver.defaultSort(FileSource.decode(savedStateHandle.toRoute<GroupRoute>().source)),
     groupLayout(FileSource.decode(savedStateHandle.toRoute<GroupRoute>().source)),
     repository,
     tray,
-    messages,
-    strings,
+    messagesBus,
+    stringsRes,
     backedUp,
 ) {
     override val source: FileSource = FileSource.decode(savedStateHandle.toRoute<GroupRoute>().source)
@@ -180,6 +183,18 @@ class GroupViewModel @Inject constructor(
     override fun files(sort: FileSort) = resolver.observe(source, sort)
 
     val isDuplicates: Boolean get() = source == FileSource.Group(SmartGroup.DUPLICATES)
+
+    val jevAvailable: StateFlow<Boolean> = jevSettings.settings
+        .map { it.enabled && it.hasKey }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** "Ask Jev" on a group (brief 6.2): classify these files even if the rules are sure. */
+    fun askJev() {
+        viewModelScope.launch {
+            jev.schedule(uiState.value.files.map { it.id }.toLongArray())
+            messagesBus.post(io.github.mfachri820.backupper.data.UiMessage(stringsRes.get(io.github.mfachri820.backupper.R.string.jev_asked)))
+        }
+    }
 
     /** Brief 5.2 duplicate rules: select every copy except the one the keeper rule keeps. */
     fun selectDuplicateExtras(rule: KeeperRule? = null) {

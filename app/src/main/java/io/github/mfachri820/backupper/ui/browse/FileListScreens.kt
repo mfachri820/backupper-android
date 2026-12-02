@@ -89,6 +89,12 @@ fun GroupScreen(
             IconButton(onClick = { onTriage(source) }) {
                 Icon(painterResource(R.drawable.ic_cards), contentDescription = stringResource(R.string.action_triage))
             }
+            val jevAvailable by viewModel.jevAvailable.collectAsStateWithLifecycle()
+            if (jevAvailable) {
+                IconButton(onClick = viewModel::askJev) {
+                    Icon(painterResource(R.drawable.ic_spark), contentDescription = stringResource(R.string.action_ask_jev))
+                }
+            }
             if (viewModel.isDuplicates) {
                 IconButton(onClick = { viewModel.selectDuplicateExtras() }) {
                     Icon(painterResource(R.drawable.ic_copies), contentDescription = stringResource(R.string.action_select_extras))

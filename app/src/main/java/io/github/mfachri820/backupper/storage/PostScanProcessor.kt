@@ -1,7 +1,6 @@
 package io.github.mfachri820.backupper.storage
 
 import android.util.Log
-import io.github.mfachri820.backupper.data.SettingsRepository
 import io.github.mfachri820.backupper.data.db.AnalysisDao
 import io.github.mfachri820.backupper.data.db.FileEntity
 import io.github.mfachri820.backupper.data.db.VerdictDao
@@ -9,12 +8,11 @@ import io.github.mfachri820.backupper.data.db.VerdictEntity
 import io.github.mfachri820.backupper.data.di.IoDispatcher
 import io.github.mfachri820.backupper.domain.DuplicateCandidate
 import io.github.mfachri820.backupper.domain.DuplicateKeeper
-import io.github.mfachri820.backupper.importance.FileFeatures
-import io.github.mfachri820.backupper.importance.FolderRole
-import io.github.mfachri820.backupper.importance.ImportanceClassifier
+import io.github.mfachri820.backupper.importance.FeatureContextFactory
+import io.github.mfachri820.backupper.importance.RuleBasedClassifier
+import io.github.mfachri820.backupper.importance.VerdictSource
 import io.github.mfachri820.backupper.importance.Reason
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
@@ -38,9 +36,8 @@ enum class AnalysisStage { DUPLICATES, CLASSIFYING }
 class PostScanProcessor @Inject constructor(
     private val analysisDao: AnalysisDao,
     private val verdictDao: VerdictDao,
-    private val backupDao: io.github.mfachri820.backupper.data.db.BackupDao,
-    private val settings: SettingsRepository,
-    private val classifierProvider: Provider<ImportanceClassifier>,
+    private val featureContexts: FeatureContextFactory,
+    private val rulesProvider: Provider<RuleBasedClassifier>,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) {
     suspend fun analyze(progress: AnalysisProgress) = withContext(io) {
@@ -82,25 +79,24 @@ class PostScanProcessor @Inject constructor(
     }
 
     private suspend fun classify(progress: AnalysisProgress) {
-        val s = settings.current()
-        val classifier = classifierProvider.get()
+        // Rules only here (fast, offline). Jev runs separately in JevWorker (brief 6.4).
+        val classifier = rulesProvider.get()
         val engineVersion = classifier.engineVersion
-        val files = analysisDao.allFiles(Volumes.PRIMARY)
+        val (ctx, files) = featureContexts.build()
         val cached = verdictDao.keys().associateBy { it.fileId }
-        val backedUp = backupDao.backedUpIds().toHashSet()
         // Backup status is part of the cache key: a file that gets backed up must be re-scored
         // (the "not backed up" safety override no longer applies).
-        fun versionFor(id: Long) = if (id in backedUp) "$engineVersion+bk" else engineVersion
-
-        // Duplicate context: which hashes have several copies, and which copy is each group's keeper.
-        val duplicateGroups = files.filter { it.fullHash != null }.groupBy { it.fullHash!! }.filterValues { it.size > 1 }
-        val keepers = duplicateGroups.mapValues { (_, group) -> DuplicateKeeper.choose(group.map { it.toCandidate() }, s.keeperRule) }
+        fun versionFor(id: Long) = if (ctx.isBackedUp(id)) "$engineVersion+bk" else engineVersion
 
         val now = System.currentTimeMillis()
-        val keywords = s.keywords.map { it.lowercase() }
         val todo = files.filter { f ->
             val c = cached[f.id]
-            c == null || c.fileSize != f.sizeBytes || c.fileModifiedAt != f.modifiedAt || c.engineVersion != versionFor(f.id)
+            when {
+                c == null -> true
+                c.fileSize != f.sizeBytes || c.fileModifiedAt != f.modifiedAt -> true
+                c.source == VerdictSource.JEV -> false // keep Jev's answer while the file is unchanged
+                else -> c.engineVersion != versionFor(f.id)
+            }
         }
         val batch = ArrayList<VerdictEntity>(BATCH)
         todo.forEachIndexed { i, f ->
@@ -108,8 +104,7 @@ class PostScanProcessor @Inject constructor(
                 coroutineContext.ensureActive()
                 progress(AnalysisStage.CLASSIFYING, i, todo.size)
             }
-            val features = featuresOf(f, now, keywords, duplicateGroups, keepers).copy(isBackedUp = f.id in backedUp)
-            val v = classifier.classify(features)
+            val v = ctx.applyLearning(f, classifier.classify(ctx.features(f)))
             batch += VerdictEntity(
                 fileId = f.id,
                 label = v.label,
@@ -131,34 +126,6 @@ class PostScanProcessor @Inject constructor(
         if (batch.isNotEmpty()) verdictDao.upsert(batch.toList())
         Log.i(TAG, "Classified ${todo.size} files")
     }
-
-    private fun featuresOf(
-        f: FileEntity,
-        now: Long,
-        keywords: List<String>,
-        duplicateGroups: Map<String, List<FileEntity>>,
-        keepers: Map<String, Long>,
-    ): FileFeatures {
-        val lowerName = f.name.lowercase()
-        val hash = f.fullHash
-        val isDup = hash != null && duplicateGroups.containsKey(hash)
-        return FileFeatures(
-            name = f.name,
-            extension = f.extension,
-            kind = f.kind,
-            role = FolderRole.of(f.parentPath, f.name),
-            sizeBytes = f.sizeBytes,
-            ageDays = TimeUnit.MILLISECONDS.toDays((now - f.modifiedAt).coerceAtLeast(0)),
-            isFavorite = f.isFavorite,
-            isLocked = f.isLocked,
-            hasExactDuplicateElsewhere = isDup,
-            isDuplicateExtra = isDup && keepers[hash] != f.id,
-            isBackedUp = false, // Phase 4: from the backup manifest
-            keywordHit = keywords.firstOrNull { it.isNotEmpty() && it in lowerName },
-        )
-    }
-
-    private fun FileEntity.toCandidate() = DuplicateCandidate(id, parentPath, modifiedAt, width, height, isLocked)
 
     private companion object {
         const val TAG = "PostScan"

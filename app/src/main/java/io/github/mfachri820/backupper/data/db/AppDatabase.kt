@@ -18,8 +18,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DriveEntity::class,
         ManifestRecordEntity::class,
         BackupRunEntity::class,
+        DecisionEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -29,6 +30,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun verdictDao(): VerdictDao
     abstract fun analysisDao(): AnalysisDao
     abstract fun backupDao(): BackupDao
+    abstract fun decisionDao(): DecisionDao
 
     companion object {
         const val NAME = "backupper.db"
@@ -174,6 +176,27 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        /** v6 (Phase 5): decision log for learning and stats. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `decisions` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `fileId` INTEGER,
+                        `parentPath` TEXT NOT NULL,
+                        `kind` TEXT NOT NULL,
+                        `suggested` TEXT,
+                        `decision` TEXT NOT NULL,
+                        `decidedAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_decisions_parentPath_kind` ON `decisions` (`parentPath`, `kind`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_decisions_fileId` ON `decisions` (`fileId`)")
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
     }
 }

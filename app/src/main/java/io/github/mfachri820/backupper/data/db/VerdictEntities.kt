@@ -41,6 +41,7 @@ data class VerdictEntity(
 
 data class VerdictKey(
     val fileId: Long,
+    val source: VerdictSource,
     val engineVersion: String,
     val fileSize: Long,
     val fileModifiedAt: Long,
@@ -65,7 +66,7 @@ interface VerdictDao {
     @Upsert
     suspend fun upsert(items: List<VerdictEntity>)
 
-    @Query("SELECT fileId, engineVersion, fileSize, fileModifiedAt FROM verdicts")
+    @Query("SELECT fileId, source, engineVersion, fileSize, fileModifiedAt FROM verdicts")
     suspend fun keys(): List<VerdictKey>
 
     @Query("SELECT * FROM verdicts WHERE fileId = :fileId")
@@ -73,6 +74,26 @@ interface VerdictDao {
 
     @Query("SELECT * FROM verdicts WHERE fileId = :fileId")
     suspend fun get(fileId: Long): VerdictEntity?
+
+    @Query("DELETE FROM verdicts WHERE source = :source")
+    suspend fun deleteBySource(source: VerdictSource)
+
+    @Query("DELETE FROM verdicts WHERE fileId IN (SELECT id FROM files WHERE parentPath = :parentPath AND kind = :kind)")
+    suspend fun deleteFor(parentPath: String, kind: io.github.mfachri820.backupper.domain.FileKind)
+
+    @Query("DELETE FROM verdicts WHERE reasons LIKE '%USER_PATTERN_KEEP%'")
+    suspend fun deleteLearned()
+
+    /** Files the rules aren't sure about (brief 6.2: Jev is asked only then). */
+    @Query(
+        """
+        SELECT f.* FROM files f JOIN verdicts v ON v.fileId = f.id
+        WHERE f.reviewedAt IS NULL AND f.isLocked = 0 AND f.isFavorite = 0 AND v.source = 'RULES'
+        AND (v.confidence < :belowConfidence OR v.label = 'UNSURE')
+        ORDER BY f.sizeBytes DESC
+        """,
+    )
+    suspend fun uncertainFiles(belowConfidence: Float): List<FileEntity>
 
     @Query("SELECT label, COUNT(*) AS n FROM verdicts GROUP BY label")
     fun observeLabelCounts(): Flow<List<LabelCount>>

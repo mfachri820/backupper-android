@@ -6,6 +6,8 @@
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
+    <!-- Only for the optional Jev importance model (metadata only, never file contents). -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Backups: progress notification and a dataSync foreground service (brief 7.3 step 7). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

@@ -115,6 +115,10 @@ fun SettingsScreen(onOpenTrash: () -> Unit, viewModel: SettingsViewModel = hiltV
             KeywordEditor(settings.keywords, onSave = viewModel::setKeywords)
 
             HorizontalDivider()
+            // --- Importance engine: Jev + learning ---
+            JevSettingsSection()
+
+            HorizontalDivider()
             // --- Triage gestures ---
             Section(R.string.settings_gestures_section)
             SwipeDirection.entries.forEach { dir ->
