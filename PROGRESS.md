@@ -187,6 +187,11 @@ full-hash verification), browse the backup drive and restore files/folders (veri
 search of the manifest in Browse ("On your drive: … backed up …"), home-screen widget and Quick Settings tile for
 Back up now, local rolling log with export (no Jev key, full paths only in debug builds).
 
+**Also added after Phase 6:** empty-folders cleanup (confirmed, re-checked, standard/Android/hidden folders never
+offered), "select extra shots" for similar photos, instrumented tests (incremental rescans, Trash move/restore,
+restore never overwrites, locked files never trashed, Room migrations 1→7 with Tray/Trash data), lint in CI,
+the instrumented-test APK as a CI artifact, and the Room schemas for versions 1–7 committed in `app/schemas`.
+
 **Performance targets (brief §4): not measured.** They need your phone: first index of 50,000 files < 60 s,
 rescan < 5 s, smooth scrolling of 10,000 thumbnails, selecting 5,000 items instantly. Please time them (checklist below)
 and I'll profile whatever misses.
@@ -200,3 +205,11 @@ and I'll profile whatever misses.
 - [ ] Add the widget and the Quick Settings tile; each opens the app and starts Back up now with the drive plugged in.
 - [ ] Settings › Export log shares a text file.
 - [ ] Performance: first scan time ____, rescan time ____, scrolling 10k thumbnails smooth? ____, select-all of 5,000 instant? ____
+
+## Status: all phases built (2026-12-03)
+
+Every phase builds in CI with unit tests and lint green. What remains needs your phone:
+1. Add the `DEBUG_KEYSTORE_BASE64` secret (README) so updates install over each other.
+2. Work through the phone checklists above (test files first for Move mode and Empty Trash).
+3. Optionally run the instrumented tests on the phone (README › Running the on-device tests).
+4. Report the performance numbers and anything that misbehaves.

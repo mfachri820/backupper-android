@@ -22,7 +22,12 @@ Room schema changes always ship with a migration. Never use `fallbackToDestructi
 - Check current library versions and Android rules before relying on them; record decisions in PROGRESS.md.
 - **No local Android SDK.** The build is verified only by GitHub Actions (`.github/workflows/android.yml`),
   which uses Gradle 9.9.3 without a wrapper. After pushing, read the run result before claiming green.
-- Room schema JSON (`app/schemas/`) must be committed. CI uploads it as the `room-schemas-*` artifact.
+- Room schema JSON (`app/schemas/`) must be committed (versions 1–7 are). For a new version N: bump the DB,
+  add the migration, add `N:<commit>` to `.github/workflows/schemas.yml` (pushing that file runs it), read the
+  `SCHEMA[N][k]…[END]` notice annotations from the run's annotations, and commit `N.json`.
+  Also raise `LATEST` in `MigrationInstrumentedTest`.
+- Backslashes in inline Bash heredoc scripts get halved by the tool runner — use `chr(92)`/`bytes([92])` in Python.
+- GitHub's public API is rate-limited (60/h): read CI status from the Actions HTML pages instead.
 
 ## Build setup notes
 
