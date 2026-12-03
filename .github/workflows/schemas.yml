@@ -38,7 +38,7 @@ jobs:
             # Phase 0 predates the compileSdk fix; patch it so KSP can run.
             sed -i 's/^    compileSdk = 37$/    compileSdk { version = release(37) { minorApiLevel = 2 } }/' app/build.gradle.kts
             rm -rf app/schemas
-            gradle -q :app:kspDebugKotlin > "$RUNNER_TEMP/ksp-$v.log" 2>&1 || echo "::warning::ksp failed for v$v"
+            gradle -q --no-build-cache :app:kspDebugKotlin --rerun > "$RUNNER_TEMP/ksp-$v.log" 2>&1 || echo "::warning::ksp failed for v$v"
             f=$(find app/schemas -name "$v.json" | head -1)
             if [ -n "$f" ]; then cp "$f" "$RUNNER_TEMP/out/$v.json"; else echo "::warning::no schema for v$v"; fi
             git checkout -q --force -- .
