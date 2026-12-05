@@ -9,6 +9,12 @@ The full product brief is in [PROMPT.md](PROMPT.md). Progress per phase is in [P
 - `minSdk 30` (Android 11), `targetSdk`/`compileSdk 37`
 - Package: `io.github.mfachri820.backupper`
 
+## Getting the APK on your phone (Releases)
+
+Open https://github.com/mfachri820/backupper-android/releases on the phone, tap the newest
+`backupper-v….apk` under **Assets**, allow your browser to install unknown apps, and install.
+No GitHub sign-in is needed. A new release is built whenever a tag like `v0.1.1` is pushed.
+
 ## Getting the APK (GitHub Actions)
 
 Every push runs [.github/workflows/android.yml](.github/workflows/android.yml): unit tests, then a debug build.
