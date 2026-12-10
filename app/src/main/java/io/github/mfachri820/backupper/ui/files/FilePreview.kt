@@ -34,6 +34,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import io.github.mfachri820.backupper.R
 import io.github.mfachri820.backupper.data.db.FileEntity
 import io.github.mfachri820.backupper.domain.FileKind
@@ -53,6 +55,8 @@ fun FilePreview(
     modifier: Modifier = Modifier,
     videoControls: Boolean = false,
     contentScale: ContentScale = ContentScale.Fit,
+    /** Photos can be pinched and double-tapped (the viewer); loaded sharper for that. */
+    zoomable: Boolean = false,
 ) {
     val path = remember(file.volumeId, file.relativePath) { Volumes.fileOf(file.volumeId, file.relativePath) }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
@@ -61,6 +65,19 @@ fun FilePreview(
         key(file.volumeId, file.relativePath) {
             when {
                 path == null -> FileIconPreview(file)
+                file.kind == FileKind.IMAGE && zoomable -> {
+                    val context = LocalPlatformContext.current
+                    val request = remember(path) {
+                        // Bigger than the screen so zooming in stays sharp, capped to keep memory in check.
+                        ImageRequest.Builder(context).data(path).size(ZOOM_DECODE_PX, ZOOM_DECODE_PX).build()
+                    }
+                    AsyncImage(
+                        model = request,
+                        contentDescription = file.name,
+                        contentScale = contentScale,
+                        modifier = Modifier.fillMaxSize().zoomable(),
+                    )
+                }
                 file.kind == FileKind.IMAGE -> AsyncImage(
                     model = path,
                     contentDescription = file.name,
@@ -80,6 +97,8 @@ fun FilePreview(
         }
     }
 }
+
+private const val ZOOM_DECODE_PX = 2560
 
 @Composable
 private fun MutedVideo(file: File, controls: Boolean) {

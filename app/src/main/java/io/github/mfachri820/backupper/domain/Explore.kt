@@ -53,23 +53,40 @@ data class ExplorePrefs(
 
 /**
  * What the Explore gallery shows: [folder] is a volume-relative folder ("" = storage root),
- * or null for every folder.
+ * or null for every folder. [from] (inclusive) and [until] (exclusive) limit the photos' dates,
+ * in epoch millis; null = no limit.
  */
 data class ExploreQuery(
     val sort: ExploreSort = ExploreSort.NEWEST,
     val folder: String? = null,
     val includeVideos: Boolean = true,
+    val from: Long? = null,
+    val until: Long? = null,
 ) {
-    /** Route-safe: "SORT|videos|folder", where folder is "*" for all or "/"+path for one folder. */
-    fun encode(): String = "${sort.name}|${if (includeVideos) 1 else 0}|${folder?.let { "/$it" } ?: "*"}"
+    val hasDateRange: Boolean get() = from != null || until != null
+
+    /**
+     * Route-safe: "SORT|videos|from|until|folder", where the dates are empty when unset and the
+     * folder (last, it may contain '|') is "*" for all or "/"+path for one folder.
+     */
+    fun encode(): String =
+        "${sort.name}|${if (includeVideos) 1 else 0}|${from ?: ""}|${until ?: ""}|${folder?.let { "/$it" } ?: "*"}"
 
     companion object {
         fun decode(s: String): ExploreQuery {
-            val parts = s.split('|', limit = 3)
+            val parts = s.split('|', limit = 5)
             val sort = ExploreSort.entries.firstOrNull { it.name == parts.getOrNull(0) } ?: ExploreSort.NEWEST
             val videos = parts.getOrNull(1) != "0"
-            val folder = parts.getOrNull(2)?.takeIf { it.startsWith("/") }?.substring(1)
-            return ExploreQuery(sort, folder, videos)
+            val from = parts.getOrNull(2)?.toLongOrNull()
+            val until = parts.getOrNull(3)?.toLongOrNull()
+            val folder = parts.getOrNull(4)?.takeIf { it.startsWith("/") }?.substring(1)
+            return ExploreQuery(sort, folder, videos, from, until)
+        }
+
+        /** The range covering whole days [first]..[last] (inclusive) in [zone]. */
+        fun dayRange(first: LocalDate, last: LocalDate, zone: ZoneId): Pair<Long, Long> {
+            val (a, b) = if (last.isBefore(first)) last to first else first to last
+            return a.atStartOfDay(zone).toInstant().toEpochMilli() to b.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
         }
     }
 }
@@ -97,10 +114,14 @@ data class ExploreFolder(val path: String, val count: Int, val latest: Long)
 
 object Explore {
 
-    /** Keeps the chosen folder (if any) and sorts by [ExploreQuery.sort]. Ties fall back to the id. */
+    /**
+     * Keeps the chosen folder and date range (if any) and sorts by [ExploreQuery.sort].
+     * Ties fall back to the id.
+     */
     fun <T> arrange(items: List<T>, query: ExploreQuery, facts: (T) -> PhotoFacts): List<T> {
         val keyed = items.map { it to facts(it) }
             .filter { (_, f) -> query.folder == null || f.folder == query.folder }
+            .filter { (_, f) -> (query.from == null || f.date >= query.from) && (query.until == null || f.date < query.until) }
         val byName = compareBy<PhotoFacts, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
         val primary: Comparator<PhotoFacts> = when (query.sort) {
             ExploreSort.NEWEST -> compareByDescending<PhotoFacts> { it.date }

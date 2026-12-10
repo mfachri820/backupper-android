@@ -558,4 +558,10 @@
     <string name="explore_layout_switch">Switch to %1$s photos</string>
     <string name="explore_pinch_hint">Tip: pinch the photos with two fingers to make them bigger or smaller.</string>
     <string name="explore_show_dates">Show dates under photos</string>
+    <string name="explore_any_date">Any date</string>
+    <string name="explore_date_range">%1$s – %2$s</string>
+    <string name="explore_pick_dates">Choose dates</string>
+    <string name="explore_clear_dates">Show all dates</string>
+    <string name="explore_empty_range">No photos between these dates.</string>
+    <string name="action_show">Show</string>
 </resources>

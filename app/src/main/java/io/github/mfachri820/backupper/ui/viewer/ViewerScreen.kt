@@ -189,7 +189,7 @@ fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = hiltViewModel(
         )
         HorizontalPager(state = pager, modifier = Modifier.weight(1f), key = { state.files[it].id }) { page ->
             val f = state.files[page]
-            FilePreview(f, playVideo = page == pager.currentPage, videoControls = true, modifier = Modifier.fillMaxSize())
+            FilePreview(f, playVideo = page == pager.currentPage, videoControls = true, zoomable = true, modifier = Modifier.fillMaxSize())
         }
         if (viewModel.viewOnly) {
             Spacer(Modifier.navigationBarsPadding())

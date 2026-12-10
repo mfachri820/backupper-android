@@ -277,3 +277,28 @@ the drive's Trash and backup copies are refused, duplicates only within one volu
 - [ ] Triage on the SSD: the "SSD" button is disabled and swiping that way springs back.
 - [ ] Unplug the SSD: the app falls back to the phone; plug it back: it returns to the SSD.
 - [ ] Back up now still backs up the phone while the SSD is the chosen drive.
+
+## After release · Redesign, bigger Explore, date ranges, zoom, update-safe releases (2026-12-10)
+
+**Done:**
+- Redesign ("Clean & bold"): teal + amber palette, rounder shapes, bolder type; new Home (storage ring, tiles,
+  group cards) and triage look (position pill, decision stamps, round buttons). Released as v0.2.0.
+- Explore: photo size **Small / Medium / Large (default) / Feed** (one photo per row at its natural shape), switch
+  with the top-bar button, the options sheet, or by pinching the grid. Options sheet: size, sort, include videos,
+  show dates. Choices are remembered (DataStore `explore_prefs`). Bigger "On this day" cards.
+- Explore **date range**: "Any date" chip opens a range picker (e.g. 1–6 January); both days inclusive, in local
+  time; the chip clears it. Kept across rotation; "On this day" hides while a range is set.
+- Viewer: photos **zoom** — pinch (up to 5×) or double-tap (2.5× at the tap point, again to reset); drag pans while
+  zoomed; at 1× swiping still changes photo. Viewer photos decode up to 2560 px so zoom stays sharp.
+- Releases: versionCode/versionName come from the tag (vX.Y.Z → X·10000+Y·100+Z), and the release workflow
+  **fails without `DEBUG_KEYSTORE_BASE64`**, so every release is signed with the same key and installs over the
+  previous one (data kept). v0.1.0/v0.2.0 were signed with throwaway keys: one last uninstall is needed.
+
+Tests: Explore prefs encoding, pinch steps, date range 1–6 Jan inclusive, query round-trips.
+
+### Phone test checklist
+- [ ] Explore opens in Large; the layout button and pinching cycle Small → Medium → Large → Feed; restart keeps it.
+- [ ] Options: sort, videos and dates switches apply immediately.
+- [ ] Pick 1–6 January: only photos from those days show (including late on the 6th); clear with the X.
+- [ ] Open a photo: pinch and double-tap zoom; drag while zoomed; at 1× swipe to the next photo.
+- [ ] Install v0.3.0 over itself later (v0.3.1+): the app updates without losing data.

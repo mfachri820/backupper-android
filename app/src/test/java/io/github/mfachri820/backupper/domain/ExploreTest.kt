@@ -104,6 +104,8 @@ class ExploreTest {
             ExploreQuery(),
             ExploreQuery(ExploreSort.OLDEST, folder = "", includeVideos = false),
             ExploreQuery(ExploreSort.FOLDER, folder = "a|b/c*d"),
+            ExploreQuery(ExploreSort.NEWEST, folder = "x|y", from = 1_000L, until = 2_000L),
+            ExploreQuery(from = 5L),
         ).forEach { assertThat(ExploreQuery.decode(it.encode())).isEqualTo(it) }
         assertThat(ExploreQuery.decode("garbage")).isEqualTo(ExploreQuery())
     }
@@ -123,5 +125,21 @@ class ExploreTest {
         assertThat(ExploreLayout.FEED.bigger()).isEqualTo(ExploreLayout.FEED)
         assertThat(ExploreLayout.COMFORTABLE.smaller()).isEqualTo(ExploreLayout.COMPACT)
         assertThat(ExploreLayout.COMPACT.smaller()).isEqualTo(ExploreLayout.COMPACT)
+    }
+
+    @Test
+    fun `a date range keeps whole days, first to last inclusive`() {
+        // 1 to 6 January 2024 (in any order) covers the 1st 00:00 up to the 7th 00:00.
+        val (from, until) = ExploreQuery.dayRange(LocalDate.of(2024, 1, 6), LocalDate.of(2024, 1, 1), utc)
+        assertThat(from).isEqualTo(at(2024, 1, 1))
+        assertThat(until).isEqualTo(at(2024, 1, 7))
+        val photos = listOf(
+            photo(1, "a.jpg", "DCIM", at(2023, 12, 31) + 86_399_000),
+            photo(2, "b.jpg", "DCIM", at(2024, 1, 1)),
+            photo(3, "c.jpg", "DCIM", at(2024, 1, 6) + 86_399_000),
+            photo(4, "d.jpg", "DCIM", at(2024, 1, 7)),
+        )
+        val kept = Explore.arrange(photos, ExploreQuery(ExploreSort.OLDEST, from = from, until = until), { it }).map { it.id }
+        assertThat(kept).containsExactly(2L, 3L).inOrder()
     }
 }

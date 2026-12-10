@@ -65,7 +65,14 @@ class ExploreViewModel @Inject constructor(
 
     private val prefs = settings.explorePrefs.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private val query = combine(prefs.filterNotNull(), folder) { p, f -> ExploreQuery(p.sort, f, p.includeVideos) }
+    /** Date range (from inclusive, until exclusive, epoch millis), chosen per visit; null = all dates. */
+    private val range = MutableStateFlow(
+        savedStateHandle.get<LongArray>(KEY_RANGE)?.takeIf { it.size == 2 }?.let { it[0] to it[1] },
+    )
+
+    private val query = combine(prefs.filterNotNull(), folder, range) { p, f, r ->
+        ExploreQuery(p.sort, f, p.includeVideos, from = r?.first, until = r?.second)
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val media = query
@@ -93,6 +100,18 @@ class ExploreViewModel @Inject constructor(
         savedStateHandle[KEY_FOLDER] = path?.let { "/$it" } ?: ALL
     }
 
+    /** Photos from [first] to [last], whole days in the phone's time zone. */
+    fun setDateRange(first: LocalDate, last: LocalDate) {
+        val r = ExploreQuery.dayRange(first, last, ZoneId.systemDefault())
+        range.value = r
+        savedStateHandle[KEY_RANGE] = longArrayOf(r.first, r.second)
+    }
+
+    fun clearDateRange() {
+        range.value = null
+        savedStateHandle.remove<LongArray>(KEY_RANGE)
+    }
+
     private fun updatePrefs(change: (ExplorePrefs) -> ExplorePrefs) {
         viewModelScope.launch { settings.updateExplorePrefs(change) }
     }
@@ -111,13 +130,15 @@ class ExploreViewModel @Inject constructor(
             folders = folders,
             totalCount = all.size,
             groups = Explore.sections(sorted, q.sort, zone, facts).map { (section, files) -> ExploreGroup(section, files) },
-            onThisDay = Explore.onThisDay(sorted, today, zone, facts),
+            // "On this day" is about the whole library; hide it while looking at chosen dates.
+            onThisDay = if (q.hasDateRange) emptyList() else Explore.onThisDay(sorted, today, zone, facts),
             today = today,
         )
     }
 
     private companion object {
         const val KEY_FOLDER = "explore_folder"
+        const val KEY_RANGE = "explore_range"
         const val ALL = "*"
     }
 }

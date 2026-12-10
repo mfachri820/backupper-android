@@ -41,6 +41,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDateRangePickerState
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,7 +79,10 @@ import io.github.mfachri820.backupper.ui.files.FileThumbnail
 import io.github.mfachri820.backupper.ui.files.formatCount
 import io.github.mfachri820.backupper.ui.files.formatDate
 import io.github.mfachri820.backupper.ui.volume.VolumeSwitcher
+import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneOffset
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -94,6 +101,8 @@ fun ExploreScreen(
             onIncludeVideosChange = viewModel::setIncludeVideos,
             onLayoutChange = viewModel::setLayout,
             onCaptionsChange = viewModel::setCaptions,
+            onDateRange = viewModel::setDateRange,
+            onClearDates = viewModel::clearDateRange,
             // The viewer pages through the same folder and order as the grid.
             onOpenFile = { id -> onOpenFile(FileSource.Explore(state.query), id) },
         ),
@@ -106,6 +115,8 @@ class ExploreActions(
     val onIncludeVideosChange: (Boolean) -> Unit,
     val onLayoutChange: (ExploreLayout) -> Unit,
     val onCaptionsChange: (Boolean) -> Unit,
+    val onDateRange: (LocalDate, LocalDate) -> Unit,
+    val onClearDates: () -> Unit,
     val onOpenFile: (Long) -> Unit,
 )
 
@@ -114,6 +125,7 @@ class ExploreActions(
 fun ExploreContent(state: ExploreUiState, actions: ExploreActions) {
     val gridState = rememberLazyGridState()
     var showOptions by rememberSaveable { mutableStateOf(false) }
+    var pickDates by rememberSaveable { mutableStateOf(false) }
 
     // Back to the top when the user picks another sort or folder, but not when returning to the tab.
     var shownQuery by rememberSaveable { mutableStateOf<String?>(null) }
@@ -159,12 +171,10 @@ fun ExploreContent(state: ExploreUiState, actions: ExploreActions) {
         when {
             state.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
             else -> {
-                if (state.folders.size > 1) {
-                    FolderChips(state, actions.onFolderChange)
-                }
+                FilterChips(state, actions, onPickDates = { pickDates = true })
                 if (state.groups.isEmpty()) {
                     Text(
-                        stringResource(R.string.explore_empty),
+                        stringResource(if (state.query.hasDateRange) R.string.explore_empty_range else R.string.explore_empty),
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.padding(24.dp),
                     )
@@ -173,6 +183,18 @@ fun ExploreContent(state: ExploreUiState, actions: ExploreActions) {
                 }
             }
         }
+    }
+
+    if (pickDates) {
+        DateRangeDialog(
+            from = state.query.from,
+            until = state.query.until,
+            onDismiss = { pickDates = false },
+            onConfirm = { first, last ->
+                pickDates = false
+                actions.onDateRange(first, last)
+            },
+        )
     }
 
     if (showOptions) {
@@ -328,26 +350,102 @@ private fun PhotoGrid(state: ExploreUiState, gridState: LazyGridState, actions: 
     }
 }
 
+/** Dates first, then "All folders" and one chip per folder. */
 @Composable
-private fun FolderChips(state: ExploreUiState, onFolderChange: (String?) -> Unit) {
+private fun FilterChips(state: ExploreUiState, actions: ExploreActions, onPickDates: () -> Unit) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item(key = "all") {
+        item(key = "dates") {
+            val q = state.query
             FilterChip(
-                selected = state.query.folder == null,
-                onClick = { onFolderChange(null) },
-                label = { Text(stringResource(R.string.explore_folder_chip, stringResource(R.string.explore_all_folders), formatCount(state.totalCount))) },
+                selected = q.hasDateRange,
+                onClick = onPickDates,
+                label = {
+                    Text(
+                        if (q.hasDateRange) {
+                            stringResource(
+                                R.string.explore_date_range,
+                                q.from?.let { formatDate(it) } ?: "…",
+                                q.until?.let { formatDate(it - 1) } ?: "…",
+                            )
+                        } else {
+                            stringResource(R.string.explore_any_date)
+                        },
+                    )
+                },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_calendar), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                trailingIcon = if (q.hasDateRange) {
+                    {
+                        Icon(
+                            painterResource(R.drawable.ic_close),
+                            contentDescription = stringResource(R.string.explore_clear_dates),
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clickable(onClickLabel = stringResource(R.string.explore_clear_dates), onClick = actions.onClearDates),
+                        )
+                    }
+                } else {
+                    null
+                },
             )
         }
-        items(state.folders, key = { "f:" + it.path }) { folder ->
-            FilterChip(
-                selected = state.query.folder == folder.path,
-                onClick = { onFolderChange(folder.path) },
-                label = { Text(stringResource(R.string.explore_folder_chip, folderName(folder.path), formatCount(folder.count))) },
-            )
+        if (state.folders.size > 1) {
+            item(key = "all") {
+                FilterChip(
+                    selected = state.query.folder == null,
+                    onClick = { actions.onFolderChange(null) },
+                    label = { Text(stringResource(R.string.explore_folder_chip, stringResource(R.string.explore_all_folders), formatCount(state.totalCount))) },
+                )
+            }
+            items(state.folders, key = { "f:" + it.path }) { folder ->
+                FilterChip(
+                    selected = state.query.folder == folder.path,
+                    onClick = { actions.onFolderChange(folder.path) },
+                    label = { Text(stringResource(R.string.explore_folder_chip, folderName(folder.path), formatCount(folder.count))) },
+                )
+            }
         }
+    }
+}
+
+/**
+ * Pick a first and last day (or just one day). The picker works in UTC midnights; the result is
+ * turned into whole local days by the view model.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateRangeDialog(from: Long?, until: Long?, onDismiss: () -> Unit, onConfirm: (LocalDate, LocalDate) -> Unit) {
+    val zone = ZoneId.systemDefault()
+    fun toPicker(ms: Long?): Long? =
+        ms?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }
+    fun fromPicker(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
+
+    val state = rememberDateRangePickerState(
+        initialSelectedStartDateMillis = toPicker(from),
+        initialSelectedEndDateMillis = toPicker(until?.minus(1)),
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                enabled = state.selectedStartDateMillis != null,
+                onClick = {
+                    state.selectedStartDateMillis?.let { start ->
+                        val first = fromPicker(start)
+                        onConfirm(first, state.selectedEndDateMillis?.let { fromPicker(it) } ?: first)
+                    }
+                },
+            ) { Text(stringResource(R.string.action_show)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    ) {
+        DateRangePicker(
+            state = state,
+            title = { Text(stringResource(R.string.explore_pick_dates), modifier = Modifier.padding(start = 24.dp, top = 16.dp)) },
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
