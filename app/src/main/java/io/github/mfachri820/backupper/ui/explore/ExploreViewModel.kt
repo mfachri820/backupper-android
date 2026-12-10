@@ -5,11 +5,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.mfachri820.backupper.data.ExploreRepository
+import io.github.mfachri820.backupper.data.SettingsRepository
 import io.github.mfachri820.backupper.data.db.FileEntity
 import io.github.mfachri820.backupper.data.di.DefaultDispatcher
 import io.github.mfachri820.backupper.data.photoFacts
 import io.github.mfachri820.backupper.domain.Explore
 import io.github.mfachri820.backupper.domain.ExploreFolder
+import io.github.mfachri820.backupper.domain.ExploreLayout
+import io.github.mfachri820.backupper.domain.ExplorePrefs
 import io.github.mfachri820.backupper.domain.ExploreQuery
 import io.github.mfachri820.backupper.domain.ExploreSection
 import io.github.mfachri820.backupper.domain.ExploreSort
@@ -23,11 +26,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 data class ExploreGroup(val section: ExploreSection, val files: List<FileEntity>)
 
@@ -41,6 +45,8 @@ data class ExploreUiState(
     val groups: List<ExploreGroup> = emptyList(),
     val onThisDay: List<FileEntity> = emptyList(),
     val today: LocalDate = LocalDate.now(),
+    val layout: ExploreLayout = ExploreLayout.LARGE,
+    val captions: Boolean = true,
 ) {
     val shownCount: Int get() = groups.sumOf { it.files.size }
 }
@@ -50,10 +56,16 @@ data class ExploreUiState(
 class ExploreViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     repository: ExploreRepository,
+    private val settings: SettingsRepository,
     @DefaultDispatcher dispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
-    private val query = MutableStateFlow(ExploreQuery.decode(savedStateHandle[KEY_QUERY] ?: ""))
+    /** The folder is chosen per visit; sort, videos and layout are saved preferences. */
+    private val folder = MutableStateFlow(savedStateHandle.get<String>(KEY_FOLDER)?.let { if (it == ALL) null else it.removePrefix("/") })
+
+    private val prefs = settings.explorePrefs.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val query = combine(prefs.filterNotNull(), folder) { p, f -> ExploreQuery(p.sort, f, p.includeVideos) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val media = query
@@ -61,20 +73,28 @@ class ExploreViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { repository.observeMedia(it) }
 
-    val uiState: StateFlow<ExploreUiState> = combine(media, query) { all, q -> build(all, q) }
+    val uiState: StateFlow<ExploreUiState> = combine(media, query, prefs.filterNotNull()) { all, q, p ->
+        build(all, q).copy(layout = p.layout, captions = p.captions)
+    }
         .flowOn(dispatcher)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExploreUiState())
 
-    fun setSort(sort: ExploreSort) = updateQuery { it.copy(sort = sort) }
+    fun setSort(sort: ExploreSort) = updatePrefs { it.copy(sort = sort) }
+
+    fun setIncludeVideos(include: Boolean) = updatePrefs { it.copy(includeVideos = include) }
+
+    fun setLayout(layout: ExploreLayout) = updatePrefs { it.copy(layout = layout) }
+
+    fun setCaptions(show: Boolean) = updatePrefs { it.copy(captions = show) }
 
     /** null = all folders. */
-    fun setFolder(folder: String?) = updateQuery { it.copy(folder = folder) }
+    fun setFolder(path: String?) {
+        folder.value = path
+        savedStateHandle[KEY_FOLDER] = path?.let { "/$it" } ?: ALL
+    }
 
-    fun setIncludeVideos(include: Boolean) = updateQuery { it.copy(includeVideos = include) }
-
-    private fun updateQuery(change: (ExploreQuery) -> ExploreQuery) {
-        query.update(change)
-        savedStateHandle[KEY_QUERY] = query.value.encode()
+    private fun updatePrefs(change: (ExplorePrefs) -> ExplorePrefs) {
+        viewModelScope.launch { settings.updateExplorePrefs(change) }
     }
 
     private fun build(all: List<FileEntity>, query: ExploreQuery): ExploreUiState {
@@ -97,6 +117,7 @@ class ExploreViewModel @Inject constructor(
     }
 
     private companion object {
-        const val KEY_QUERY = "explore_query"
+        const val KEY_FOLDER = "explore_folder"
+        const val ALL = "*"
     }
 }

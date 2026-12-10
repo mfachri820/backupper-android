@@ -107,4 +107,21 @@ class ExploreTest {
         ).forEach { assertThat(ExploreQuery.decode(it.encode())).isEqualTo(it) }
         assertThat(ExploreQuery.decode("garbage")).isEqualTo(ExploreQuery())
     }
+
+    @Test
+    fun `view preferences survive encoding and default to large photos`() {
+        val prefs = ExplorePrefs(ExploreSort.OLDEST, includeVideos = false, layout = ExploreLayout.FEED, captions = false)
+        assertThat(ExplorePrefs.decode(prefs.encode())).isEqualTo(prefs)
+        assertThat(ExplorePrefs.decode(null)).isEqualTo(ExplorePrefs())
+        assertThat(ExplorePrefs().layout).isEqualTo(ExploreLayout.LARGE)
+        assertThat(ExplorePrefs.decode("junk").sort).isEqualTo(ExploreSort.NEWEST)
+    }
+
+    @Test
+    fun `pinching steps one size at a time and stops at the ends`() {
+        assertThat(ExploreLayout.LARGE.bigger()).isEqualTo(ExploreLayout.FEED)
+        assertThat(ExploreLayout.FEED.bigger()).isEqualTo(ExploreLayout.FEED)
+        assertThat(ExploreLayout.COMFORTABLE.smaller()).isEqualTo(ExploreLayout.COMPACT)
+        assertThat(ExploreLayout.COMPACT.smaller()).isEqualTo(ExploreLayout.COMPACT)
+    }
 }

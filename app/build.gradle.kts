@@ -27,8 +27,10 @@ android {
         applicationId = "io.github.mfachri820.backupper"
         minSdk = 30
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        // Releases pass these from the tag (v0.3.0 → 300 / "0.3.0") so each update has a higher
+        // version than the one installed; local and CI builds stay at 1 / "0.0.0-dev".
+        versionCode = System.getenv("BACKUPPER_VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("BACKUPPER_VERSION_NAME") ?: "0.0.0-dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

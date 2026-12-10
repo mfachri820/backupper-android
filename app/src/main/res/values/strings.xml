@@ -548,4 +548,14 @@
     <string name="storage_used_label">used</string>
     <string name="triage_position">%1$s of %2$s</string>
     <string name="triage_marked_short">%1$s marked</string>
+    <!-- Explore view options -->
+    <string name="explore_options">View options</string>
+    <string name="explore_photo_size">Photo size</string>
+    <string name="explore_layout_compact">Small</string>
+    <string name="explore_layout_comfortable">Medium</string>
+    <string name="explore_layout_large">Large</string>
+    <string name="explore_layout_feed">Full width</string>
+    <string name="explore_layout_switch">Switch to %1$s photos</string>
+    <string name="explore_pinch_hint">Tip: pinch the photos with two fingers to make them bigger or smaller.</string>
+    <string name="explore_show_dates">Show dates under photos</string>
 </resources>

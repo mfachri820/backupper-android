@@ -42,7 +42,21 @@ jobs:
             echo "$DEBUG_KEYSTORE_BASE64" | base64 --decode > keystore/backupper-debug.jks
             echo "Using the shared debug keystore."
           else
-            echo "::warning::DEBUG_KEYSTORE_BASE64 is not set. This release is signed with a throwaway key; the next release won't install over it without uninstalling."
+            # A release signed with a throwaway key can never be updated in place (users would have
+            # to uninstall and lose the Tray and the Trash index), so refuse to publish one.
+            echo "::error::DEBUG_KEYSTORE_BASE64 is not set. Add it (README: Updating without losing data) and push the tag again."
+            exit 1
+          fi
+
+      - name: Version from tag
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            v="${GITHUB_REF_NAME#v}"
+            IFS=. read -r major minor patch <<< "$v"
+            code=$(( ${major:-0} * 10000 + ${minor:-0} * 100 + ${patch:-0} ))
+            echo "BACKUPPER_VERSION_NAME=$v" >> "$GITHUB_ENV"
+            echo "BACKUPPER_VERSION_CODE=$code" >> "$GITHUB_ENV"
+            echo "Version $v ($code)"
           fi
 
       - name: Unit tests

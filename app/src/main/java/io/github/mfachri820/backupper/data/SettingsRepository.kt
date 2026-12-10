@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.mfachri820.backupper.domain.ExplorePrefs
 import io.github.mfachri820.backupper.domain.KeeperRule
 import io.github.mfachri820.backupper.domain.SwipeDirection
 import io.github.mfachri820.backupper.domain.SwipeMapping
@@ -98,6 +99,14 @@ class SettingsRepository @Inject constructor(
         val LAST_SPEED = longPreferencesKey("last_backup_speed_bps")
         val MOVE_OLDER_DAYS = intPreferencesKey("move_older_than_days")
         val ACTIVE_VOLUME = stringPreferencesKey("active_volume")
+        val EXPLORE = stringPreferencesKey("explore_prefs")
+    }
+
+    /** Explore's layout, sort and display options (kept across launches). */
+    val explorePrefs: Flow<ExplorePrefs> = context.settingsStore.data.map { ExplorePrefs.decode(it[Keys.EXPLORE]) }
+
+    suspend fun updateExplorePrefs(change: (ExplorePrefs) -> ExplorePrefs) = edit {
+        it[Keys.EXPLORE] = change(ExplorePrefs.decode(it[Keys.EXPLORE])).encode()
     }
 
     /** The volume the user chose to work on ("primary" = the phone, otherwise a drive's UUID). */

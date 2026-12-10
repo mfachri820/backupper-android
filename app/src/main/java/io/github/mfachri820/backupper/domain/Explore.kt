@@ -14,6 +14,43 @@ enum class ExploreSort {
     FOLDER,
 }
 
+/** How big the photos in Explore are, from many small tiles to one full-width photo per row. */
+enum class ExploreLayout {
+    COMPACT,
+    COMFORTABLE,
+    LARGE,
+    FEED,
+    ;
+
+    /** One step bigger (pinch out) or smaller (pinch in); stays at the ends. */
+    fun bigger(): ExploreLayout = entries.getOrElse(ordinal + 1) { this }
+    fun smaller(): ExploreLayout = entries.getOrElse(ordinal - 1) { this }
+}
+
+/** Explore options the user picks once and keeps (the folder is chosen per visit). */
+data class ExplorePrefs(
+    val sort: ExploreSort = ExploreSort.NEWEST,
+    val includeVideos: Boolean = true,
+    val layout: ExploreLayout = ExploreLayout.LARGE,
+    /** Date (and in the feed, the folder) under each photo. */
+    val captions: Boolean = true,
+) {
+    fun encode(): String = "${sort.name}|${if (includeVideos) 1 else 0}|${layout.name}|${if (captions) 1 else 0}"
+
+    companion object {
+        fun decode(s: String?): ExplorePrefs {
+            if (s.isNullOrEmpty()) return ExplorePrefs()
+            val p = s.split('|')
+            return ExplorePrefs(
+                sort = ExploreSort.entries.firstOrNull { it.name == p.getOrNull(0) } ?: ExploreSort.NEWEST,
+                includeVideos = p.getOrNull(1) != "0",
+                layout = ExploreLayout.entries.firstOrNull { it.name == p.getOrNull(2) } ?: ExploreLayout.LARGE,
+                captions = p.getOrNull(3) != "0",
+            )
+        }
+    }
+}
+
 /**
  * What the Explore gallery shows: [folder] is a volume-relative folder ("" = storage root),
  * or null for every folder.
