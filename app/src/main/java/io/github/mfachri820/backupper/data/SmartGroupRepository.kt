@@ -79,14 +79,14 @@ class SmartGroupRepository @Inject constructor(
         val (where, args) = where(group, s, volumeId)
         val order = if (group == SmartGroup.DUPLICATES) "ORDER BY f.sizeBytes DESC, f.fullHash, f.id" else orderBy(sort)
         // BASE's single parameter (the volume) comes first in the statement.
-        return SimpleSQLiteQuery("SELECT f.* FROM files f WHERE $BASE AND $where $order", arrayOf<Any>(volumeId) + args)
+        return SimpleSQLiteQuery("SELECT f.* FROM files f WHERE $BASE AND $where $order", arrayOf<Any>(volumeId, *args))
     }
 
     private fun totalQuery(group: SmartGroup, s: AppSettings, volumeId: String): SimpleSQLiteQuery {
         val (where, args) = where(group, s, volumeId)
         return SimpleSQLiteQuery(
             "SELECT COUNT(*) AS itemCount, COALESCE(SUM(f.sizeBytes), 0) AS totalBytes FROM files f WHERE $BASE AND $where",
-            arrayOf<Any>(volumeId) + args,
+            arrayOf<Any>(volumeId, *args),
         )
     }
 
