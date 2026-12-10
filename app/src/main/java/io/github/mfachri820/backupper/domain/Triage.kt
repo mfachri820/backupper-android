@@ -69,6 +69,8 @@ sealed interface FileSource {
     data class Group(val group: SmartGroup) : FileSource
     data class Search(val query: String) : FileSource
     data object Inbox : FileSource
+    /** The Explore gallery: photos (and videos) from every folder, for viewing only. */
+    data class Explore(val query: ExploreQuery) : FileSource
 
     fun encode(): String = when (this) {
         is Folder -> "folder:$path"
@@ -76,6 +78,7 @@ sealed interface FileSource {
         is Group -> "group:${group.name}"
         is Search -> "search:$query"
         Inbox -> "inbox"
+        is Explore -> "explore:${query.encode()}"
     }
 
     companion object {
@@ -87,6 +90,7 @@ sealed interface FileSource {
                 "kind" -> Kind(FileKind.entries.firstOrNull { it.name == value } ?: FileKind.OTHER)
                 "group" -> Group(SmartGroup.entries.firstOrNull { it.name == value } ?: SmartGroup.LARGE)
                 "search" -> Search(value)
+                "explore" -> Explore(ExploreQuery.decode(value))
                 else -> Inbox
             }
         }

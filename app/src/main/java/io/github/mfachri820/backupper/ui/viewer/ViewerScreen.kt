@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -97,6 +98,9 @@ class ViewerViewModel @Inject constructor(
     private val strings: Strings,
 ) : ViewModel() {
     private val route = savedStateHandle.toRoute<ViewerRoute>()
+
+    /** Opened from Explore: just for looking, so no triage buttons or cleanup suggestions. */
+    val viewOnly: Boolean = FileSource.decode(route.source) is FileSource.Explore
     private val _state = MutableStateFlow(ViewerUiState())
     val state: StateFlow<ViewerUiState> = _state
 
@@ -135,7 +139,7 @@ class ViewerViewModel @Inject constructor(
     }
 }
 
-/** Full-screen viewer (brief 5.2): swipe between files, triage with the bottom action row. */
+/** Full-screen viewer (brief 5.2): swipe between files, triage with the bottom action row (not from Explore). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = hiltViewModel()) {
@@ -187,28 +191,32 @@ fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = hiltViewModel(
             val f = state.files[page]
             FilePreview(f, playVideo = page == pager.currentPage, videoControls = true, modifier = Modifier.fillMaxSize())
         }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(max = 140.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            VerdictSummary(verdict)
-        }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            listOf(TriageDecision.KEEP, TriageDecision.DELETE, TriageDecision.LATER, TriageDecision.SSD).forEach { d ->
-                FilledTonalButton(onClick = { viewModel.decide(file, d) }, modifier = Modifier.heightIn(min = 56.dp)) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(painterResource(d.iconRes()), contentDescription = null)
-                        Text(stringResource(d.labelRes()), style = MaterialTheme.typography.labelMedium)
+        if (viewModel.viewOnly) {
+            Spacer(Modifier.navigationBarsPadding())
+        } else {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 140.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                VerdictSummary(verdict)
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                listOf(TriageDecision.KEEP, TriageDecision.DELETE, TriageDecision.LATER, TriageDecision.SSD).forEach { d ->
+                    FilledTonalButton(onClick = { viewModel.decide(file, d) }, modifier = Modifier.heightIn(min = 56.dp)) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(painterResource(d.iconRes()), contentDescription = null)
+                            Text(stringResource(d.labelRes()), style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 }
             }

@@ -213,3 +213,32 @@ Every phase builds in CI with unit tests and lint green. What remains needs your
 2. Work through the phone checklists above (test files first for Move mode and Empty Trash).
 3. Optionally run the instrumented tests on the phone (README › Running the on-device tests).
 4. Report the performance numbers and anything that misbehaves.
+
+## After release · Triage preview fix and Explore tab (2026-12-10)
+
+**Triage preview fix:** after Keep/SSD/Delete/Later (button or swipe), the card could keep showing the previous
+file's preview (a video's player was created once and never switched files). Cards are now keyed by position, so
+each file gets its own preview, and the card behind slides forward with its preview already loaded.
+`FilePreview` is also keyed by file, so a reused slot elsewhere never shows a stale preview.
+
+**Explore tab** (new bottom tab, for looking back, not cleanup): every photo (and optionally video) from every
+folder in one gallery. Sort: newest, oldest, name A–Z / Z–A, largest, by folder; headings per month / letter /
+folder. Folder chips filter to one folder. "On this day" row shows photos from today's date in earlier years.
+Tapping opens the viewer in the same order, **without** Keep/Delete/SSD buttons. Hidden folders are left out.
+Read-only: no Room schema change.
+
+Decision: dates are the file's modified time (what the index stores). A camera "date taken" (EXIF / MediaStore
+DATE_TAKEN) would need a Room v8 migration; worth it if copied photos show wrong dates.
+
+Tests: `ExploreTest` (each sort, folder filter, month/letter sections, folder counts, on-this-day, query encoding),
+FileSource round-trip for Explore.
+
+### Phone test checklist
+- [ ] Triage any group with photos and videos; press Keep, SSD, Later, Delete: the preview changes to the next file every time (no need to go back).
+- [ ] Same with swipes; undo shows the right file again.
+- [ ] Explore tab: photos from all folders appear, grouped by month, newest first.
+- [ ] Sort menu: each order works; "By folder" shows folder headings; "Include videos" off hides videos.
+- [ ] Tap a folder chip: only that folder's photos; "All folders" returns.
+- [ ] Tap a photo: the viewer opens with no Keep/Delete buttons and swipes in the same order as the grid.
+- [ ] Switch tabs and come back: sort, folder and scroll position are kept.
+- [ ] If you have photos from this date in earlier years, "On this day" shows them with "N years ago".

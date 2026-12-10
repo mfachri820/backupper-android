@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.Flow
 class FileSourceResolver @Inject constructor(
     private val index: FileIndexRepository,
     private val groups: SmartGroupRepository,
+    private val explore: ExploreRepository,
 ) {
     fun observe(source: FileSource, sort: FileSort = defaultSort(source)): Flow<List<FileEntity>> = when (source) {
         is FileSource.Folder -> index.observeFilesIn(Volumes.PRIMARY, source.path, sort)
@@ -21,6 +22,8 @@ class FileSourceResolver @Inject constructor(
         is FileSource.Group -> groups.observeFiles(source.group, sort)
         is FileSource.Search -> index.search(source.query, sort)
         FileSource.Inbox -> groups.observeInbox(sort)
+        // Explore has its own sort orders, carried in the query.
+        is FileSource.Explore -> explore.observe(source.query)
     }
 
     /** Cleanup contexts sort by size, everything else by date (brief section 8). */

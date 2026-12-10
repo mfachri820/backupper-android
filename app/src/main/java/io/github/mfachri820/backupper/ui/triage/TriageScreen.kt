@@ -3,6 +3,7 @@ package io.github.mfachri820.backupper.ui.triage
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -41,6 +42,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -166,55 +168,94 @@ private fun CardStack(
         val thresholdX = widthPx * 0.28f
         val thresholdY = heightPx * 0.18f
 
-        state.next?.let { next ->
-            TriageCard(next, null, 0, playVideo = false, onToggleKeeper = {}, modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 0.95f; scaleY = 0.95f; alpha = 0.6f })
-        }
-
-        val dragDirection = directionOf(offset.value, thresholdX, thresholdY)
-        TriageCard(
-            item = current,
-            verdict = state.verdict,
-            duplicateCount = state.duplicateCount,
-            backedUp = current.files.all { it.id in state.backedUp },
-            playVideo = true,
-            onToggleKeeper = onToggleKeeper,
-            hint = dragDirection?.let { state.mapping.decisionFor(it) },
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    translationX = offset.value.x
-                    translationY = offset.value.y
-                    rotationZ = (offset.value.x / widthPx) * 12f
-                }
-                .pointerInput(state.index) {
-                    detectDragGestures(
-                        onDrag = { change, amount ->
-                            change.consume()
-                            scope.launch { offset.snapTo(offset.value + amount) }
-                        },
-                        onDragEnd = {
-                            val direction = directionOf(offset.value, thresholdX, thresholdY)
+        // One keyed loop for both cards: each card keeps its own state (image, video player, scroll)
+        // for its own position. When a decision advances the index, the card that was "next" moves
+        // into the front slot with its preview already loaded. Without the key, the front card
+        // was reused for the new file and could keep showing the previous file's preview.
+        listOfNotNull(
+            state.next?.let { state.index + 1 to it },
+            state.index to current,
+        ).forEach { (position, item) ->
+            key(position) {
+                if (position != state.index) {
+                    TriageCard(item, null, 0, playVideo = false, onToggleKeeper = {}, modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 0.95f; scaleY = 0.95f; alpha = 0.6f })
+                } else {
+                    FrontCard(
+                        state = state,
+                        item = item,
+                        offset = offset,
+                        widthPx = widthPx,
+                        heightPx = heightPx,
+                        thresholdX = thresholdX,
+                        thresholdY = thresholdY,
+                        onDecide = { direction ->
                             scope.launch {
-                                if (direction == null) {
-                                    offset.animateTo(Offset.Zero, tween(180))
-                                } else {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    val target = when (direction) {
-                                        SwipeDirection.LEFT -> Offset(-widthPx * 1.5f, offset.value.y)
-                                        SwipeDirection.RIGHT -> Offset(widthPx * 1.5f, offset.value.y)
-                                        SwipeDirection.UP -> Offset(offset.value.x, -heightPx * 1.5f)
-                                        SwipeDirection.DOWN -> Offset(offset.value.x, heightPx * 1.5f)
-                                    }
-                                    offset.animateTo(target, tween(160))
-                                    onDecide(state.mapping.decisionFor(direction))
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                val target = when (direction) {
+                                    SwipeDirection.LEFT -> Offset(-widthPx * 1.5f, offset.value.y)
+                                    SwipeDirection.RIGHT -> Offset(widthPx * 1.5f, offset.value.y)
+                                    SwipeDirection.UP -> Offset(offset.value.x, -heightPx * 1.5f)
+                                    SwipeDirection.DOWN -> Offset(offset.value.x, heightPx * 1.5f)
                                 }
+                                offset.animateTo(target, tween(160))
+                                onDecide(state.mapping.decisionFor(direction))
                             }
                         },
-                        onDragCancel = { scope.launch { offset.animateTo(Offset.Zero, tween(180)) } },
+                        onToggleKeeper = onToggleKeeper,
                     )
-                },
-        )
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun FrontCard(
+    state: TriageUiState,
+    item: TriageItem,
+    offset: Animatable<Offset, AnimationVector2D>,
+    widthPx: Float,
+    heightPx: Float,
+    thresholdX: Float,
+    thresholdY: Float,
+    onDecide: (SwipeDirection) -> Unit,
+    onToggleKeeper: (Long) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val dragDirection = directionOf(offset.value, thresholdX, thresholdY)
+    TriageCard(
+        item = item,
+        verdict = state.verdict,
+        duplicateCount = state.duplicateCount,
+        backedUp = item.files.all { it.id in state.backedUp },
+        playVideo = true,
+        onToggleKeeper = onToggleKeeper,
+        hint = dragDirection?.let { state.mapping.decisionFor(it) },
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                translationX = offset.value.x
+                translationY = offset.value.y
+                rotationZ = (offset.value.x / widthPx) * 12f
+            }
+            .pointerInput(state.index) {
+                detectDragGestures(
+                    onDrag = { change, amount ->
+                        change.consume()
+                        scope.launch { offset.snapTo(offset.value + amount) }
+                    },
+                    onDragEnd = {
+                        val direction = directionOf(offset.value, thresholdX, thresholdY)
+                        if (direction == null) {
+                            scope.launch { offset.animateTo(Offset.Zero, tween(180)) }
+                        } else {
+                            onDecide(direction)
+                        }
+                    },
+                    onDragCancel = { scope.launch { offset.animateTo(Offset.Zero, tween(180)) } },
+                )
+            },
+    )
 }
 
 private fun directionOf(o: Offset, tx: Float, ty: Float): SwipeDirection? = when {

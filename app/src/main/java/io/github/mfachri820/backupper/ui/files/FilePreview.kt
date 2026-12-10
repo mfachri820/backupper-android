@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,23 +56,27 @@ fun FilePreview(
 ) {
     val path = remember(file.volumeId, file.relativePath) { Volumes.fileOf(file.volumeId, file.relativePath) }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-        when {
-            path == null -> FileIconPreview(file)
-            file.kind == FileKind.IMAGE -> AsyncImage(
-                model = path,
-                contentDescription = file.name,
-                contentScale = contentScale,
-                modifier = Modifier.fillMaxSize(),
-            )
-            file.kind == FileKind.VIDEO && playVideo -> MutedVideo(path, videoControls)
-            file.kind == FileKind.VIDEO -> AsyncImage(
-                model = path,
-                contentDescription = file.name,
-                contentScale = contentScale,
-                modifier = Modifier.fillMaxSize(),
-            )
-            file.extension == "pdf" -> PdfFirstPage(path, file)
-            else -> FileIconPreview(file)
+        // Keyed by the file: a VideoView (AndroidView factory) and other per-file state must be
+        // recreated when the same slot shows a different file, or the old preview stays on screen.
+        key(file.volumeId, file.relativePath) {
+            when {
+                path == null -> FileIconPreview(file)
+                file.kind == FileKind.IMAGE -> AsyncImage(
+                    model = path,
+                    contentDescription = file.name,
+                    contentScale = contentScale,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                file.kind == FileKind.VIDEO && playVideo -> MutedVideo(path, videoControls)
+                file.kind == FileKind.VIDEO -> AsyncImage(
+                    model = path,
+                    contentDescription = file.name,
+                    contentScale = contentScale,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                file.extension == "pdf" -> PdfFirstPage(path, file)
+                else -> FileIconPreview(file)
+            }
         }
     }
 }

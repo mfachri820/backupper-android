@@ -47,6 +47,9 @@ class TriageTest {
             FileSource.Group(SmartGroup.SCREENSHOTS),
             FileSource.Search("a:b c"),
             FileSource.Inbox,
+            FileSource.Explore(ExploreQuery()),
+            FileSource.Explore(ExploreQuery(ExploreSort.FOLDER, folder = "DCIM/a|b", includeVideos = false)),
+            FileSource.Explore(ExploreQuery(ExploreSort.NAME_ZA, folder = "")),
         ).forEach { assertThat(FileSource.decode(it.encode())).isEqualTo(it) }
     }
 }

@@ -63,6 +63,8 @@ import io.github.mfachri820.backupper.ui.browse.KindScreen
 import io.github.mfachri820.backupper.ui.home.HomeScreen
 import io.github.mfachri820.backupper.ui.navigation.BackupRoute
 import io.github.mfachri820.backupper.ui.navigation.BrowseRoute
+import io.github.mfachri820.backupper.ui.navigation.ExploreRoute
+import io.github.mfachri820.backupper.ui.explore.ExploreScreen
 import io.github.mfachri820.backupper.ui.navigation.FolderRoute
 import io.github.mfachri820.backupper.ui.navigation.HomeRoute
 import io.github.mfachri820.backupper.ui.navigation.KindRoute
@@ -161,6 +163,9 @@ private fun MainShell(appViewModel: AppViewModel, shellViewModel: ShellViewModel
                     onReview = { source -> navController.navigate(GroupRoute(source.encode())) },
                     onTriage = openTriage,
                 )
+            }
+            composable<ExploreRoute> {
+                ExploreScreen(onOpenFile = openFile)
             }
             composable<BrowseRoute> {
                 BrowseScreen(

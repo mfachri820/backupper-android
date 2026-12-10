@@ -15,6 +15,7 @@
     <string name="nav_browse">Browse</string>
     <string name="nav_backup">Backup</string>
     <string name="nav_settings">Settings</string>
+    <string name="nav_explore">Explore</string>
 
     <!-- Screen titles -->
     <string name="screen_backup">Backup</string>
@@ -509,5 +510,30 @@
     <plurals name="empty_folders_removed">
         <item quantity="one">Removed %1$d empty folder</item>
         <item quantity="other">Removed %1$d empty folders</item>
+    </plurals>
+    <!-- Explore: a gallery of photos from every folder, for looking back (no cleanup actions). -->
+    <string name="explore_sort_newest">Newest first</string>
+    <string name="explore_sort_oldest">Oldest first</string>
+    <string name="explore_sort_name_az">Name A–Z</string>
+    <string name="explore_sort_name_za">Name Z–A</string>
+    <string name="explore_sort_largest">Largest first</string>
+    <string name="explore_sort_folder">By folder</string>
+    <string name="explore_include_videos">Include videos</string>
+    <string name="explore_all_folders">All folders</string>
+    <string name="explore_folder_chip">%1$s · %2$s</string>
+    <string name="explore_on_this_day">On this day</string>
+    <string name="explore_empty">No photos yet. They appear here once your storage has been indexed.</string>
+    <string name="action_open_photo">Open</string>
+    <plurals name="explore_years_ago">
+        <item quantity="one">%1$d year ago</item>
+        <item quantity="other">%1$d years ago</item>
+    </plurals>
+    <plurals name="explore_items">
+        <item quantity="one">%1$s photo or video</item>
+        <item quantity="other">%1$s photos and videos</item>
+    </plurals>
+    <plurals name="explore_photos">
+        <item quantity="one">%1$s photo</item>
+        <item quantity="other">%1$s photos</item>
     </plurals>
 </resources>

@@ -9,6 +9,7 @@ import kotlinx.serialization.Serializable
 // Type-safe Navigation Compose routes.
 @Serializable data object HomeRoute
 @Serializable data object BrowseRoute
+@Serializable data object ExploreRoute
 @Serializable data object BackupRoute
 @Serializable data object SettingsRoute
 @Serializable data object TrayRoute
@@ -40,6 +41,7 @@ enum class TopLevelDestination(
     @DrawableRes val icon: Int,
 ) {
     HOME(HomeRoute, HomeRoute::class, R.string.nav_home, R.drawable.ic_nav_home),
+    EXPLORE(ExploreRoute, ExploreRoute::class, R.string.nav_explore, R.drawable.ic_nav_explore),
     BROWSE(BrowseRoute, BrowseRoute::class, R.string.nav_browse, R.drawable.ic_nav_browse),
     BACKUP(BackupRoute, BackupRoute::class, R.string.nav_backup, R.drawable.ic_nav_backup),
     SETTINGS(SettingsRoute, SettingsRoute::class, R.string.nav_settings, R.drawable.ic_nav_settings),
