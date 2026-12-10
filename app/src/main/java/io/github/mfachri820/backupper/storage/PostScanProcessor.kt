@@ -40,14 +40,18 @@ class PostScanProcessor @Inject constructor(
     private val rulesProvider: Provider<RuleBasedClassifier>,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) {
-    suspend fun analyze(progress: AnalysisProgress) = withContext(io) {
-        findDuplicates(progress)
-        analyzePhotos(progress)
-        classify(progress)
+    /**
+     * Analyses the volume that was just scanned. Importance rules are phone-specific (backup
+     * status, messenger folders, Jev), so drives only get duplicates and photo metrics.
+     */
+    suspend fun analyze(volumeId: String, progress: AnalysisProgress) = withContext(io) {
+        findDuplicates(volumeId, progress)
+        analyzePhotos(volumeId, progress)
+        if (Volumes.isPhone(volumeId)) classify(progress)
     }
 
-    private suspend fun findDuplicates(progress: AnalysisProgress) {
-        val candidates = analysisDao.sameSizeCandidates(MIN_DUPLICATE_SIZE)
+    private suspend fun findDuplicates(volumeId: String, progress: AnalysisProgress) {
+        val candidates = analysisDao.sameSizeCandidates(volumeId, MIN_DUPLICATE_SIZE)
         // Stage 1: partial hashes for every same-size file that lacks one.
         val needPartial = candidates.filter { it.partialHash == null }
         val partials = HashMap<Long, String>()
@@ -80,8 +84,8 @@ class PostScanProcessor @Inject constructor(
     }
 
     /** Phase 6: perceptual hash, sharpness and brightness for each photo (cached in the index). */
-    private suspend fun analyzePhotos(progress: AnalysisProgress) {
-        val todo = analysisDao.imagesToAnalyze()
+    private suspend fun analyzePhotos(volumeId: String, progress: AnalysisProgress) {
+        val todo = analysisDao.imagesToAnalyze(volumeId)
         todo.forEachIndexed { i, p ->
             if (i % 25 == 0) {
                 coroutineContext.ensureActive()

@@ -25,6 +25,7 @@ import io.github.mfachri820.backupper.importance.RuleBasedClassifier
 import io.github.mfachri820.backupper.storage.FileScanner
 import io.github.mfachri820.backupper.storage.ScanState
 import java.util.concurrent.atomic.AtomicInteger
+import io.github.mfachri820.backupper.storage.Volumes
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -100,7 +101,7 @@ class JevRunner @Inject constructor(
             fileIds.toList().chunked(900).flatMap { fileDao.byIds(it) }
         } else {
             verdictDao.uncertainFiles(s.askBelowConfidence)
-        }
+        }.filter { Volumes.isPhone(it.volumeId) } // importance is judged for phone files only
         _progress.value = JevProgress(0, todo.size, running = true)
         val done = AtomicInteger(0)
         val permits = Semaphore(CONCURRENCY)

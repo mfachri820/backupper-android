@@ -18,6 +18,7 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.Executors
+import io.github.mfachri820.backupper.storage.Volumes
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -94,6 +95,10 @@ class DriveRepository @Inject constructor(
                 }
                 ConnectedVolume(v.uuid, v.getDescription(context) ?: "USB drive", dir, total, free, v)
             }
+        // Lets the index, thumbnails and the Trash reach files on drives the user works on.
+        Volumes.setDrives(
+            volumes.value.mapNotNull { v -> val uuid = v.uuid; val dir = v.directory; if (uuid != null && dir != null) uuid to dir else null }.toMap(),
+        )
     }
 
     /** Plug/unplug detection while the app runs (brief 3). */

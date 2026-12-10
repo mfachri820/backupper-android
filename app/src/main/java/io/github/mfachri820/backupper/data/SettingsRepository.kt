@@ -14,6 +14,7 @@ import io.github.mfachri820.backupper.domain.KeeperRule
 import io.github.mfachri820.backupper.domain.SwipeDirection
 import io.github.mfachri820.backupper.domain.SwipeMapping
 import io.github.mfachri820.backupper.domain.TriageDecision
+import io.github.mfachri820.backupper.storage.Volumes
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -96,7 +97,13 @@ class SettingsRepository @Inject constructor(
         val DEVICE_ID = stringPreferencesKey("device_id")
         val LAST_SPEED = longPreferencesKey("last_backup_speed_bps")
         val MOVE_OLDER_DAYS = intPreferencesKey("move_older_than_days")
+        val ACTIVE_VOLUME = stringPreferencesKey("active_volume")
     }
+
+    /** The volume the user chose to work on ("primary" = the phone, otherwise a drive's UUID). */
+    val chosenVolume: Flow<String> = context.settingsStore.data.map { it[Keys.ACTIVE_VOLUME] ?: Volumes.PRIMARY }
+
+    suspend fun setChosenVolume(volumeId: String) = edit { it[Keys.ACTIVE_VOLUME] = volumeId }
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map { p ->
         AppSettings(

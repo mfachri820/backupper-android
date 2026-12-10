@@ -5,6 +5,8 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
+import io.github.mfachri820.backupper.backup.DriveRepository
+import io.github.mfachri820.backupper.data.ActiveVolumeRepository
 import io.github.mfachri820.backupper.data.SettingsRepository
 import io.github.mfachri820.backupper.data.db.AppDatabase
 import io.github.mfachri820.backupper.importance.FeatureContextFactory
@@ -37,6 +39,7 @@ class TrashAndScanInstrumentedTest {
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private lateinit var root: File
+    private lateinit var drive: File
     private lateinit var db: AppDatabase
     private lateinit var scanner: FileScanner
     private lateinit var trash: TrashManager
@@ -44,6 +47,8 @@ class TrashAndScanInstrumentedTest {
     @Before
     fun setUp() {
         root = File(context.cacheDir, "fake-storage").apply { deleteRecursively(); mkdirs() }
+        drive = File(context.cacheDir, "fake-drive").apply { deleteRecursively(); mkdirs() }
+        Volumes.setDrives(mapOf(DRIVE to drive))
         Volumes.overrideRoot = root
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
         val settings = SettingsRepository(context)
@@ -54,7 +59,9 @@ class TrashAndScanInstrumentedTest {
             rulesProvider = Provider { RuleBasedClassifier() },
             io = Dispatchers.IO,
         )
-        scanner = FileScanner(db, db.fileDao(), MediaStoreReader(context), post, Dispatchers.IO, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val active = ActiveVolumeRepository(DriveRepository(context, db.backupDao(), settings, Dispatchers.IO), settings, scope)
+        scanner = FileScanner(db, db.fileDao(), MediaStoreReader(context), post, active, Dispatchers.IO, scope)
         trash = TrashManager(context, db.fileDao(), db.trashDao(), Dispatchers.IO)
     }
 
@@ -62,14 +69,18 @@ class TrashAndScanInstrumentedTest {
     fun tearDown() {
         db.close()
         Volumes.overrideRoot = null
+        Volumes.setDrives(emptyMap())
         root.deleteRecursively()
+        drive.deleteRecursively()
     }
 
     private fun write(path: String, text: String) = File(root, path).apply { parentFile!!.mkdirs(); writeText(text) }
 
-    private suspend fun scan(): ScanState.Done {
+    private fun writeOnDrive(path: String, text: String) = File(drive, path).apply { parentFile!!.mkdirs(); writeText(text) }
+
+    private suspend fun scan(volumeId: String = Volumes.PRIMARY): ScanState.Done {
         val before = (scanner.state.value as? ScanState.Done)?.finishedAtElapsed
-        scanner.requestScan()
+        scanner.requestScan(volumeId)
         return withTimeout(30_000) {
             scanner.state.first { it is ScanState.Done && it.finishedAtElapsed != before } as ScanState.Done
         }
@@ -135,5 +146,58 @@ class TrashAndScanInstrumentedTest {
         val result = trash.moveToTrash(listOf(file.copy(isLocked = true)))
         assertThat(result.trashedIds).isEmpty()
         assertThat(File(root, "Documents/passport.pdf").exists()).isTrue()
+    }
+
+    @Test
+    fun driveScanSkipsTheBackupFolderAndSystemFolders() = runBlocking {
+        writeOnDrive("Movies/trip.mp4", "video")
+        writeOnDrive("Backupper/Pixel/DCIM/a.jpg", "backup copy")
+        writeOnDrive("System Volume Information/IndexerVolumeGuid", "x")
+        write("DCIM/b.jpg", "phone")
+        scan(Volumes.PRIMARY)
+        val done = scan(DRIVE)
+        assertThat(done.added).isEqualTo(1)
+        assertThat(db.analysisDao().allFiles(DRIVE).map { it.relativePath }).containsExactly("Movies/trip.mp4")
+        // The phone's index is untouched by a drive scan.
+        assertThat(db.analysisDao().allFiles(Volumes.PRIMARY).map { it.relativePath }).containsExactly("DCIM/b.jpg")
+    }
+
+    @Test
+    fun driveFilesGoToTheDrivesOwnTrashAndBackupCopiesNever() = runBlocking {
+        writeOnDrive("Movies/old.mp4", "video")
+        scan(DRIVE)
+        val file = db.analysisDao().allFiles(DRIVE).single()
+        val result = trash.moveToTrash(listOf(file))
+        assertThat(result.trashedIds).hasSize(1)
+        assertThat(File(drive, ".backupper-trash/.nomedia").exists()).isTrue()
+        assertThat(File(drive, "Movies/old.mp4").exists()).isFalse()
+        trash.restore(result.trashedIds)
+        assertThat(File(drive, "Movies/old.mp4").readText()).isEqualTo("video")
+
+        // Even if a backup copy somehow reached the index, it is refused.
+        val copy = writeOnDrive("Backupper/Pixel/DCIM/a.jpg", "backup copy")
+        val fake = file.copy(id = 0, relativePath = "Backupper/Pixel/DCIM/a.jpg", parentPath = "Backupper/Pixel/DCIM", name = "a.jpg")
+        assertThat(trash.moveToTrash(listOf(fake)).trashedIds).isEmpty()
+        assertThat(trash.deleteWithoutTrash(listOf(fake)).deleted).isEqualTo(0)
+        assertThat(copy.exists()).isTrue()
+    }
+
+    @Test
+    fun duplicatesAreOnlyFoundWithinOneVolume() = runBlocking {
+        val content = "x".repeat(4096)
+        write("DCIM/a.jpg", content)
+        writeOnDrive("Photos/a.jpg", content)
+        scan(Volumes.PRIMARY)
+        scan(DRIVE)
+        assertThat(db.analysisDao().allFiles(Volumes.PRIMARY).single().fullHash).isNull()
+        assertThat(db.analysisDao().allFiles(DRIVE).single().fullHash).isNull()
+
+        writeOnDrive("Photos/copy of a.jpg", content)
+        scan(DRIVE)
+        assertThat(db.analysisDao().allFiles(DRIVE).map { it.fullHash }.distinct().single()).isNotNull()
+    }
+
+    private companion object {
+        const val DRIVE = "TEST-0001"
     }
 }

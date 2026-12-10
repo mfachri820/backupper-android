@@ -8,6 +8,7 @@ import io.github.mfachri820.backupper.data.db.TrayDao
 import io.github.mfachri820.backupper.data.db.TrayItemEntity
 import io.github.mfachri820.backupper.domain.TrayAction
 import io.github.mfachri820.backupper.domain.TriageDecision
+import io.github.mfachri820.backupper.storage.Volumes
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -58,7 +59,12 @@ class DecisionRepository @Inject constructor(
                 trayDao.remove(keep)
             }
             if (stage.isNotEmpty() && action != null) {
-                val allowed = stage.filter { id -> val f = files[id]; f != null && !(f.isLocked && action.isDestructive) }
+                val allowed = stage.filter { id ->
+                    val f = files[id]
+                    f != null && !(f.isLocked && action.isDestructive) &&
+                        // Only phone files can be sent to a backup drive.
+                        !(action.sendsToDrive && !Volumes.isPhone(f.volumeId))
+                }
                 trayDao.upsert(allowed.map { TrayItemEntity(it, action, now) })
                 analysisDao.setReviewed(allowed, null)
                 if (action.freesSpace) bytes = allowed.sumOf { files[it]?.sizeBytes ?: 0 }

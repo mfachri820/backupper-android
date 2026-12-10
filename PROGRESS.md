@@ -242,3 +242,38 @@ FileSource round-trip for Explore.
 - [ ] Tap a photo: the viewer opens with no Keep/Delete buttons and swipes in the same order as the grid.
 - [ ] Switch tabs and come back: sort, folder and scroll position are kept.
 - [ ] If you have photos from this date in earlier years, "On this day" shows them with "N years ago".
+
+## After release · Work on a drive: clean an SSD too (2026-12-10)
+
+**Your decisions:** cleaning on an SSD uses that SSD's own Trash, and `/Backupper/` (the backup copies) is
+protected; the drive is picked with a switcher on Home/Browse/Explore; backups are unchanged (always phone → SSD).
+CLAUDE.md's non-negotiable is amended accordingly (PROMPT.md §9 left as written, with the amendment noted there).
+
+**Done:**
+- "Working on: Phone ▾" switcher (Home, Browse, Explore) listing the phone and every mounted, readable drive; the choice
+  is remembered and falls back to the phone while the drive is unplugged.
+- Mounted drives register their root under their volume UUID (`Volumes`), so thumbnails, viewer, Trash and restore
+  work for their files. The index already had a `volumeId` column: **no Room schema change**.
+- The scanner scans one volume at a time (queued per volume). Choosing a drive indexes it (incrementally after
+  the first time); resuming the app rescans the phone and the chosen drive. On a drive: no MediaStore pass (kind from
+  the extension), and `/Backupper/`, `System Volume Information`, `$RECYCLE.BIN`, `.Trashes`, `LOST.DIR`, etc. are
+  never entered.
+- Home (storage card shows the drive's space), Browse, Explore, search, kinds, every cleanup group and Decide-later
+  follow the chosen volume. Duplicates are found **within one volume only** (a phone file and its SSD copy are not
+  duplicates). Importance rules and Jev stay phone-only, so on a drive "Likely junk" and Decide-later are empty.
+- Deletes on a drive go to `<drive>/.backupper-trash/` (restorable; purged only while the drive is plugged in).
+- Guards: `Volumes.isProtected` refuses anything in a drive's `/Backupper/` in Trash, permanent delete, Apply and
+  empty-folder removal; "Send to SSD" is refused for files already on a drive (Tray, triage, viewer, backup engine).
+- "Open with" works for drive files (FileProvider `drives` root).
+
+Tests: FolderPaths drive rules (unit); instrumented: drive scan skips `/Backupper/` and system folders, drive files use
+the drive's Trash and backup copies are refused, duplicates only within one volume.
+
+### Phone test checklist (use a test SSD or test folders first!)
+- [ ] Plug in the SSD: Home shows "Working on: Phone ▾". Choose the SSD: Home shows its space and a note; a scan runs.
+- [ ] Browse and Explore show the SSD's folders/photos; the `Backupper` folder does not appear.
+- [ ] Duplicates / Large files / Big videos on the SSD list only SSD files.
+- [ ] Delete a test file on the SSD, Apply: it disappears; Trash restores it to its folder on the SSD.
+- [ ] Triage on the SSD: the "SSD" button is disabled and swiping that way springs back.
+- [ ] Unplug the SSD: the app falls back to the phone; plug it back: it returns to the SSD.
+- [ ] Back up now still backs up the phone while the SSD is the chosen drive.

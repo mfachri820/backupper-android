@@ -48,6 +48,28 @@ object FolderPaths {
         relativeDir in skippedDirs ||
             nameOf(relativeDir) == TRASH_DIR_NAME
 
+    /** Backupper's folder on a backup drive: the backup copies of the phone's files. */
+    const val BACKUP_DIR_NAME = "Backupper"
+
+    /**
+     * Top-level folders on an external drive that are never indexed or cleaned: Backupper's own
+     * backup copies, and the system folders Windows, macOS and Android keep there.
+     * Compared ignoring case (FAT/exFAT names are case-insensitive).
+     */
+    private val driveSkippedTopLevel = setOf(
+        BACKUP_DIR_NAME, "System Volume Information", "\$RECYCLE.BIN", "RECYCLER", ".Trashes",
+        ".Spotlight-V100", ".fseventsd", ".TemporaryItems", "LOST.DIR", "Android",
+    ).map { it.lowercase() }.toSet()
+
+    /** True for paths inside Backupper's backup folder on a drive (relative to the drive root). */
+    fun isInBackupFolder(relativePath: String): Boolean =
+        relativePath.substringBefore('/').equals(BACKUP_DIR_NAME, ignoreCase = true)
+
+    /** Directories the scanner must never descend into on an external drive. */
+    fun shouldSkipDriveDir(relativeDir: String): Boolean =
+        shouldSkipDir(relativeDir) ||
+            (!relativeDir.contains('/') && relativeDir.lowercase() in driveSkippedTopLevel)
+
     private val standardTopLevel = setOf(
         "Alarms", "Android", "Audiobooks", "DCIM", "Documents", "Download", "Movies", "Music",
         "Notifications", "Pictures", "Podcasts", "Recordings", "Ringtones",

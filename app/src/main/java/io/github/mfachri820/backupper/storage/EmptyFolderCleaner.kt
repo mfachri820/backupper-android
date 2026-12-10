@@ -18,16 +18,16 @@ class EmptyFolderCleaner @Inject constructor(
     private val scanner: FileScanner,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) {
-    suspend fun removeAll(dirs: List<String>): Int = withContext(io) {
-        val root = Volumes.rootOf(Volumes.PRIMARY) ?: return@withContext 0
+    suspend fun removeAll(volumeId: String, dirs: List<String>): Int = withContext(io) {
+        val root = Volumes.rootOf(volumeId) ?: return@withContext 0
         var removed = 0
         // Deepest first, so a parent emptied by removing its children can go in a later scan.
         for (rel in dirs.sortedByDescending { it.count { c -> c == '/' } }) {
-            if (!FolderPaths.isRemovableEmptyDir(rel)) continue
+            if (!FolderPaths.isRemovableEmptyDir(rel) || Volumes.isProtected(volumeId, rel)) continue
             val dir = File(root, rel)
             if (dir.isDirectory && dir.list()?.isEmpty() == true && dir.delete()) removed++
         }
-        scanner.requestScan()
+        scanner.requestScan(volumeId)
         removed
     }
 }

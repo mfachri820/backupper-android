@@ -67,6 +67,30 @@ class FolderPathsTest {
     }
 
     @Test
+    fun `on a drive, the backup folder and system folders are skipped`() {
+        assertThat(FolderPaths.shouldSkipDriveDir("Backupper")).isTrue()
+        assertThat(FolderPaths.shouldSkipDriveDir("backupper")).isTrue()
+        assertThat(FolderPaths.shouldSkipDriveDir("System Volume Information")).isTrue()
+        assertThat(FolderPaths.shouldSkipDriveDir("\$RECYCLE.BIN")).isTrue()
+        assertThat(FolderPaths.shouldSkipDriveDir(".Trashes")).isTrue()
+        assertThat(FolderPaths.shouldSkipDriveDir("LOST.DIR")).isTrue()
+        assertThat(FolderPaths.shouldSkipDriveDir(".backupper-trash")).isTrue()
+        // Only at the top level: an ordinary folder that happens to share the name is fine.
+        assertThat(FolderPaths.shouldSkipDriveDir("Photos/Backupper")).isFalse()
+        assertThat(FolderPaths.shouldSkipDriveDir("Photos")).isFalse()
+        assertThat(FolderPaths.shouldSkipDriveDir("Movies/2024")).isFalse()
+    }
+
+    @Test
+    fun `backup folder detection ignores case and needs the top level`() {
+        assertThat(FolderPaths.isInBackupFolder("Backupper/Pixel/DCIM/a.jpg")).isTrue()
+        assertThat(FolderPaths.isInBackupFolder("BACKUPPER/x")).isTrue()
+        assertThat(FolderPaths.isInBackupFolder("Backupper")).isTrue()
+        assertThat(FolderPaths.isInBackupFolder("Photos/Backupper/a.jpg")).isFalse()
+        assertThat(FolderPaths.isInBackupFolder("BackupperOld/a.jpg")).isFalse()
+    }
+
+    @Test
     fun `only ordinary empty folders may be removed`() {
         assertThat(FolderPaths.isRemovableEmptyDir("DCIM/Old trip")).isTrue()
         assertThat(FolderPaths.isRemovableEmptyDir("MyStuff")).isTrue()

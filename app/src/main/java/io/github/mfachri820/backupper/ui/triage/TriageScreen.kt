@@ -116,7 +116,7 @@ fun TriageScreen(
                     onToggleKeeper = viewModel::toggleKeeper,
                     modifier = Modifier.weight(1f),
                 )
-                DecisionButtons(state.mapping, onDecide = viewModel::decide)
+                DecisionButtons(state.mapping, ssdAllowed = state.ssdAllowed, onDecide = viewModel::decide)
             }
         }
     }
@@ -189,16 +189,22 @@ private fun CardStack(
                         thresholdX = thresholdX,
                         thresholdY = thresholdY,
                         onDecide = { direction ->
-                            scope.launch {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                val target = when (direction) {
-                                    SwipeDirection.LEFT -> Offset(-widthPx * 1.5f, offset.value.y)
-                                    SwipeDirection.RIGHT -> Offset(widthPx * 1.5f, offset.value.y)
-                                    SwipeDirection.UP -> Offset(offset.value.x, -heightPx * 1.5f)
-                                    SwipeDirection.DOWN -> Offset(offset.value.x, heightPx * 1.5f)
+                            val decision = state.mapping.decisionFor(direction)
+                            if (decision == TriageDecision.SSD && !state.ssdAllowed) {
+                                // Already on a drive: nothing to send; the card springs back.
+                                scope.launch { offset.animateTo(Offset.Zero, tween(180)) }
+                            } else {
+                                scope.launch {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    val target = when (direction) {
+                                        SwipeDirection.LEFT -> Offset(-widthPx * 1.5f, offset.value.y)
+                                        SwipeDirection.RIGHT -> Offset(widthPx * 1.5f, offset.value.y)
+                                        SwipeDirection.UP -> Offset(offset.value.x, -heightPx * 1.5f)
+                                        SwipeDirection.DOWN -> Offset(offset.value.x, heightPx * 1.5f)
+                                    }
+                                    offset.animateTo(target, tween(160))
+                                    onDecide(decision)
                                 }
-                                offset.animateTo(target, tween(160))
-                                onDecide(state.mapping.decisionFor(direction))
                             }
                         },
                         onToggleKeeper = onToggleKeeper,
@@ -353,7 +359,7 @@ private fun TriageCard(
 
 /** One-handed buttons, ordered ← ↓ ↑ → and labelled with the current gesture mapping. */
 @Composable
-private fun DecisionButtons(mapping: SwipeMapping, onDecide: (TriageDecision) -> Unit) {
+private fun DecisionButtons(mapping: SwipeMapping, ssdAllowed: Boolean, onDecide: (TriageDecision) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -362,7 +368,11 @@ private fun DecisionButtons(mapping: SwipeMapping, onDecide: (TriageDecision) ->
     ) {
         listOf(SwipeDirection.LEFT, SwipeDirection.DOWN, SwipeDirection.UP, SwipeDirection.RIGHT).forEach { dir ->
             val decision = mapping.decisionFor(dir)
-            FilledTonalButton(onClick = { onDecide(decision) }, modifier = Modifier.heightIn(min = 64.dp)) {
+            FilledTonalButton(
+                onClick = { onDecide(decision) },
+                enabled = decision != TriageDecision.SSD || ssdAllowed,
+                modifier = Modifier.heightIn(min = 64.dp),
+            ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(painterResource(decision.iconRes()), contentDescription = null)
                     Text(stringResource(decision.labelRes()), style = MaterialTheme.typography.labelMedium)

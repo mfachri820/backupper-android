@@ -42,6 +42,8 @@ class ApplyEngine @Inject constructor(
         appScope.launch {
             try {
                 val files = tray.entriesWithAction(TrayAction.DELETE).map { it.file }
+                    // Never Backupper's backup copies on a drive (TrashManager checks again).
+                    .filterNot { Volumes.isProtected(it.volumeId, it.relativePath) }
                 if (files.isEmpty()) return@launch
                 if (permanently) {
                     val result = trash.deleteWithoutTrash(files)
@@ -64,7 +66,7 @@ class ApplyEngine @Inject constructor(
                         ),
                     )
                 }
-                scanner.requestScan()
+                files.map { it.volumeId }.distinct().forEach(scanner::requestScan)
             } finally {
                 _running.value = false
             }

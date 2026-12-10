@@ -24,19 +24,19 @@ private const val ORDER_BY = """
 @Dao
 interface FileDao {
 
-    @Query("SELECT COUNT(*) FROM files")
-    fun observeCount(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM files WHERE volumeId = :volumeId")
+    fun observeCount(volumeId: String): Flow<Int>
 
-    @Query("SELECT COALESCE(SUM(sizeBytes), 0) FROM files")
-    fun observeTotalBytes(): Flow<Long>
+    @Query("SELECT COALESCE(SUM(sizeBytes), 0) FROM files WHERE volumeId = :volumeId")
+    fun observeTotalBytes(volumeId: String): Flow<Long>
 
     @Query(
         """
         SELECT kind, COUNT(*) AS fileCount, COALESCE(SUM(sizeBytes), 0) AS totalBytes
-        FROM files GROUP BY kind ORDER BY totalBytes DESC
+        FROM files WHERE volumeId = :volumeId GROUP BY kind ORDER BY totalBytes DESC
         """,
     )
-    fun observeKindTotals(): Flow<List<KindTotal>>
+    fun observeKindTotals(volumeId: String): Flow<List<KindTotal>>
 
     // ---- Scanner ----
 
@@ -91,12 +91,12 @@ interface FileDao {
     @Query("SELECT * FROM files WHERE volumeId = :volumeId AND parentPath = :parent $ORDER_BY")
     fun observeFilesIn(volumeId: String, parent: String, sort: Int): Flow<List<FileEntity>>
 
-    @Query("SELECT * FROM files WHERE kind = :kind $ORDER_BY")
-    fun observeFilesOfKind(kind: FileKind, sort: Int): Flow<List<FileEntity>>
+    @Query("SELECT * FROM files WHERE volumeId = :volumeId AND kind = :kind $ORDER_BY")
+    fun observeFilesOfKind(volumeId: String, kind: FileKind, sort: Int): Flow<List<FileEntity>>
 
     /** [pattern] must already be a LIKE pattern with '\' as the escape character. */
-    @Query("SELECT * FROM files WHERE name LIKE :pattern ESCAPE '\\' $ORDER_BY LIMIT :limit")
-    fun search(pattern: String, sort: Int, limit: Int): Flow<List<FileEntity>>
+    @Query("SELECT * FROM files WHERE volumeId = :volumeId AND name LIKE :pattern ESCAPE '\\' $ORDER_BY LIMIT :limit")
+    fun search(volumeId: String, pattern: String, sort: Int, limit: Int): Flow<List<FileEntity>>
 
     @Query("SELECT * FROM files WHERE id = :id")
     suspend fun byId(id: Long): FileEntity?
@@ -106,6 +106,10 @@ interface FileDao {
 
     @Query("SELECT id FROM files WHERE id IN (:ids) AND isLocked = 1")
     suspend fun lockedAmong(ids: List<Long>): List<Long>
+
+    /** Files among [ids] that are not on the phone (they can't be sent to a backup drive). */
+    @Query("SELECT id FROM files WHERE id IN (:ids) AND volumeId != 'primary'")
+    suspend fun notOnPhoneAmong(ids: List<Long>): List<Long>
 
     @Query("UPDATE files SET isLocked = :locked WHERE id = :id")
     suspend fun setLocked(id: Long, locked: Boolean)

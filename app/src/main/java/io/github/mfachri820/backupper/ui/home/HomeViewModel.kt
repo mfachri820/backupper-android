@@ -35,7 +35,11 @@ data class HomeUiState(
     val groups: List<SmartGroupSummary> = emptyList(),
     val inbox: GroupTotal = GroupTotal(0, 0),
     val emptyFolders: Int = 0,
-)
+    /** The drive being cleaned, or null when working on the phone. */
+    val driveLabel: String? = null,
+) {
+    val onPhone: Boolean get() = driveLabel == null
+}
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
@@ -47,11 +51,22 @@ class HomeViewModel @Inject constructor(
     private val emptyCleaner: io.github.mfachri820.backupper.storage.EmptyFolderCleaner,
     private val messages: io.github.mfachri820.backupper.data.MessageBus,
     private val strings: io.github.mfachri820.backupper.data.Strings,
+    private val activeVolume: io.github.mfachri820.backupper.data.ActiveVolumeRepository,
 ) : ViewModel() {
-    private val emptyDirs = scanner.emptyDirs
+    /** Empty folders found on the volume being worked on. */
+    private val emptyDirs = combine(scanner.emptyDirs, activeVolume.active) { byVolume, v -> byVolume[v].orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    private val phoneStorage = MutableStateFlow<DeviceStorage?>(null)
 
-    private val storage = MutableStateFlow<DeviceStorage?>(null)
+    /** The phone's storage, or the drive's while the user works on a drive. */
+    private val storage = combine(phoneStorage, activeVolume.active, activeVolume.drives) { phone, v, drives ->
+        val drive = drives.firstOrNull { it.id == v }
+        if (drive == null) phone else DeviceStorage(drive.totalBytes, drive.freeBytes)
+    }
+    private val driveLabel = combine(activeVolume.active, activeVolume.drives) { v, drives ->
+        drives.firstOrNull { it.id == v }?.let { it.label ?: it.id }
+    }
 
     private val base = combine(
         storage,
@@ -75,7 +90,8 @@ class HomeViewModel @Inject constructor(
         smartGroups.observeSummaries(),
         smartGroups.observeInboxTotal(),
         emptyDirs,
-    ) { b, groups, inbox, empty -> b.copy(groups = groups, inbox = inbox, emptyFolders = empty.size) }
+        driveLabel,
+    ) { b, groups, inbox, empty, drive -> b.copy(groups = groups, inbox = inbox, emptyFolders = empty.size, driveLabel = drive) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     init {
@@ -87,12 +103,12 @@ class HomeViewModel @Inject constructor(
     /** Only after the user confirmed in the dialog. */
     fun removeEmptyFolders() {
         viewModelScope.launch {
-            val n = emptyCleaner.removeAll(emptyDirs.value)
+            val n = emptyCleaner.removeAll(activeVolume.active.value, emptyDirs.value)
             messages.post(io.github.mfachri820.backupper.data.UiMessage(strings.plural(io.github.mfachri820.backupper.R.plurals.empty_folders_removed, n, n)))
         }
     }
 
     fun refreshStorage() {
-        viewModelScope.launch { storage.value = storageRepository.deviceStorage() }
+        viewModelScope.launch { phoneStorage.value = storageRepository.deviceStorage() }
     }
 }

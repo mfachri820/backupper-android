@@ -13,7 +13,6 @@ import io.github.mfachri820.backupper.data.db.KindTotal
 import io.github.mfachri820.backupper.domain.FileSort
 import io.github.mfachri820.backupper.domain.SelectionRule
 import io.github.mfachri820.backupper.domain.TrayAction
-import io.github.mfachri820.backupper.storage.Volumes
 import io.github.mfachri820.backupper.ui.selection.SelectionController
 import io.github.mfachri820.backupper.ui.selection.SelectionState
 import javax.inject.Inject
@@ -78,8 +77,8 @@ class BrowseViewModel @Inject constructor(
         }
 
     private val rootContent = combine(
-        repository.observeSubfolders(Volumes.PRIMARY, ""),
-        repository.observeFilesIn(Volumes.PRIMARY, "", FileSort.NAME),
+        repository.observeSubfolders(""),
+        repository.observeFilesIn("", FileSort.NAME),
         repository.observeKindTotals(),
     ) { folders, files, kinds -> RootContent(folders, files, kinds) }
 

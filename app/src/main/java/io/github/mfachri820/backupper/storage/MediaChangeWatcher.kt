@@ -19,7 +19,8 @@ class MediaChangeWatcher @Inject constructor(
     private val scanner: FileScanner,
 ) {
     private val handler = Handler(Looper.getMainLooper())
-    private val trigger = Runnable { scanner.requestScan() }
+    // MediaStore changes are about the phone's storage.
+    private val trigger = Runnable { scanner.requestScan(Volumes.PRIMARY) }
     private var registered = false
 
     private val observer = object : ContentObserver(handler) {

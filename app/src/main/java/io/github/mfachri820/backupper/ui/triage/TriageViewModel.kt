@@ -20,6 +20,7 @@ import io.github.mfachri820.backupper.domain.SmartGroup
 import io.github.mfachri820.backupper.domain.SwipeMapping
 import io.github.mfachri820.backupper.domain.TrayAction
 import io.github.mfachri820.backupper.domain.TriageDecision
+import io.github.mfachri820.backupper.storage.Volumes
 import io.github.mfachri820.backupper.ui.navigation.TriageRoute
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -66,6 +67,9 @@ data class TriageUiState(
     val current: TriageItem? get() = items.getOrNull(index)
     val next: TriageItem? get() = items.getOrNull(index + 1)
     val finished: Boolean get() = !loading && index >= items.size
+
+    /** "Send to SSD" is only for phone files, not for files already on a drive. */
+    val ssdAllowed: Boolean get() = current?.files?.all { Volumes.isPhone(it.volumeId) } ?: true
 }
 
 private data class Step(val index: Int, val decision: TriageDecision, val record: DecisionRecord)
@@ -132,6 +136,7 @@ class TriageViewModel @Inject constructor(
             mutex.withLock {
                 val state = core.value
                 val item = state.current ?: return@withLock
+                if (decision == TriageDecision.SSD && !state.ssdAllowed) return@withLock
                 val record = when (item) {
                     is TriageItem.Single -> decisions.decide(listOf(item.file.id), decision)
                     is TriageItem.Group -> when (decision) {

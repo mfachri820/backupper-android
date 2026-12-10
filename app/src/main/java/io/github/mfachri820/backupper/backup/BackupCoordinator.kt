@@ -129,9 +129,11 @@ class BackupCoordinator @Inject constructor(
                     if (old.isNotEmpty()) add(BackupMode.MOVE to old)
                 }
             }
+            // Only phone files are sent to a drive (files already on a drive are never staged
+            // for it; this is the backstop).
             BackupJob.TRAY -> listOf(
-                BackupMode.COPY to trayDao.entriesWithAction(TrayAction.COPY_TO_SSD).map { it.file },
-                BackupMode.MOVE to trayDao.entriesWithAction(TrayAction.MOVE_TO_SSD).map { it.file },
+                BackupMode.COPY to trayDao.entriesWithAction(TrayAction.COPY_TO_SSD).map { it.file }.filter { Volumes.isPhone(it.volumeId) },
+                BackupMode.MOVE to trayDao.entriesWithAction(TrayAction.MOVE_TO_SSD).map { it.file }.filter { Volumes.isPhone(it.volumeId) },
             ).filter { it.second.isNotEmpty() }
         }
 

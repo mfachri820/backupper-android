@@ -77,15 +77,18 @@ class ExploreViewModel @Inject constructor(
         savedStateHandle[KEY_QUERY] = query.value.encode()
     }
 
-    private fun build(all: List<FileEntity>, q: ExploreQuery): ExploreUiState {
+    private fun build(all: List<FileEntity>, query: ExploreQuery): ExploreUiState {
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
         val facts = FileEntity::photoFacts
+        val folders = Explore.folders(all, facts)
+        // A folder chosen on another drive (or emptied since) falls back to all folders.
+        val q = if (query.folder != null && folders.none { it.path == query.folder }) query.copy(folder = null) else query
         val sorted = Explore.arrange(all, q, facts)
         return ExploreUiState(
             loading = false,
             query = q,
-            folders = Explore.folders(all, facts),
+            folders = folders,
             totalCount = all.size,
             groups = Explore.sections(sorted, q.sort, zone, facts).map { (section, files) -> ExploreGroup(section, files) },
             onThisDay = Explore.onThisDay(sorted, today, zone, facts),

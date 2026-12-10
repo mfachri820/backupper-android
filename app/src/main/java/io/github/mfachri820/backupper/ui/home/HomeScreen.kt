@@ -34,6 +34,7 @@ import io.github.mfachri820.backupper.R
 import io.github.mfachri820.backupper.domain.ByteFormat
 import io.github.mfachri820.backupper.domain.FileKind
 import io.github.mfachri820.backupper.storage.ScanState
+import io.github.mfachri820.backupper.ui.volume.VolumeSwitcher
 import io.github.mfachri820.backupper.ui.files.countAndSize
 import io.github.mfachri820.backupper.ui.files.formatCount
 import io.github.mfachri820.backupper.ui.files.labelRes
@@ -102,7 +103,17 @@ private fun HomeContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text(text = stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
+            Column {
+                Text(text = stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
+                VolumeSwitcher(Modifier.padding(top = 4.dp))
+                state.driveLabel?.let { drive ->
+                    Text(
+                        stringResource(R.string.home_drive_note, drive),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
         item { StorageCard(state, onOpenKind) }
         item { HomeBackupCard(onOpenBackup = { onNavigate(BackupRoute) }) }
@@ -267,7 +278,7 @@ private fun StorageCard(state: HomeUiState, onOpenKind: (FileKind) -> Unit) {
                 )
             }
         }
-        if (storage != null && state.indexedBytes in 1..storage.usedBytes) {
+        if (state.onPhone && storage != null && state.indexedBytes in 1..storage.usedBytes) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(stringResource(R.string.storage_apps_system), style = MaterialTheme.typography.bodyMedium)
                 Text(

@@ -211,7 +211,13 @@ fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = hiltViewModel(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                listOf(TriageDecision.KEEP, TriageDecision.DELETE, TriageDecision.LATER, TriageDecision.SSD).forEach { d ->
+                // "Send to SSD" only for phone files; a file already on a drive has nowhere to go.
+                listOfNotNull(
+                    TriageDecision.KEEP,
+                    TriageDecision.DELETE,
+                    TriageDecision.LATER,
+                    TriageDecision.SSD.takeIf { Volumes.isPhone(file.volumeId) },
+                ).forEach { d ->
                     FilledTonalButton(onClick = { viewModel.decide(file, d) }, modifier = Modifier.heightIn(min = 56.dp)) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(painterResource(d.iconRes()), contentDescription = null)
@@ -237,7 +243,12 @@ fun ViewerScreen(onBack: () -> Unit, viewModel: ViewerViewModel = hiltViewModel(
 
 private fun openWith(context: Context, file: FileEntity) {
     val f = Volumes.fileOf(file.volumeId, file.relativePath) ?: return
-    val uri = FileProvider.getUriForFile(context, context.packageName + ".files", f)
+    // Drive files are covered by the "drives" root in file_paths.xml; never crash if one isn't.
+    val uri = try {
+        FileProvider.getUriForFile(context, context.packageName + ".files", f)
+    } catch (_: IllegalArgumentException) {
+        return
+    }
     val intent = Intent(Intent.ACTION_VIEW)
         .setDataAndType(uri, file.mimeType ?: "*/*")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

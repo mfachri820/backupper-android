@@ -17,7 +17,6 @@ import io.github.mfachri820.backupper.domain.FileLayout
 import io.github.mfachri820.backupper.domain.FileSort
 import io.github.mfachri820.backupper.domain.SelectionRule
 import io.github.mfachri820.backupper.domain.TrayAction
-import io.github.mfachri820.backupper.storage.Volumes
 import io.github.mfachri820.backupper.data.FileSourceResolver
 import io.github.mfachri820.backupper.data.SettingsRepository
 import io.github.mfachri820.backupper.domain.DuplicateCandidate
@@ -127,8 +126,8 @@ class FolderViewModel @Inject constructor(
     val path: String = savedStateHandle.toRoute<FolderRoute>().path
     override val source: FileSource = FileSource.Folder(path)
 
-    override fun folders() = repository.observeSubfolders(Volumes.PRIMARY, path)
-    override fun files(sort: FileSort) = repository.observeFilesIn(Volumes.PRIMARY, path, sort)
+    override fun folders() = repository.observeSubfolders(path)
+    override fun files(sort: FileSort) = repository.observeFilesIn(path, sort)
 }
 
 @HiltViewModel

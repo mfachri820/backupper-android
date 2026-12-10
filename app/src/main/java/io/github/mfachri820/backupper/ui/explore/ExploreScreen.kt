@@ -60,6 +60,7 @@ import io.github.mfachri820.backupper.domain.FileSource
 import io.github.mfachri820.backupper.domain.FolderPaths
 import io.github.mfachri820.backupper.ui.files.FileThumbnail
 import io.github.mfachri820.backupper.ui.files.formatCount
+import io.github.mfachri820.backupper.ui.volume.VolumeSwitcher
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -122,6 +123,7 @@ fun ExploreContent(
                 SortMenu(state.query.sort, state.query.includeVideos, onSortChange, onIncludeVideosChange)
             },
         )
+        VolumeSwitcher(Modifier.padding(horizontal = 8.dp))
         when {
             state.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
             else -> {

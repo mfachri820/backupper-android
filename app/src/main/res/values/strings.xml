@@ -536,4 +536,11 @@
         <item quantity="one">%1$s photo</item>
         <item quantity="other">%1$s photos</item>
     </plurals>
+    <!-- Drive switcher: which volume Home, Browse, Explore and cleanup work on. -->
+    <string name="volume_phone">Phone</string>
+    <string name="volume_working_on">Working on: %1$s</string>
+    <string name="volume_free">%1$s free</string>
+    <string name="volume_backup_note">Backups always copy the phone.</string>
+    <string name="home_drive_note">Cleaning %1$s. Deleted files go to the Trash on that drive. Backupper\'s own backup folder is never shown or touched.</string>
+    <string name="ssd_not_for_drive_files">Already on a drive: Send to SSD is for phone files</string>
 </resources>

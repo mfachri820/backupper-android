@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mfachri820.backupper.R
+import io.github.mfachri820.backupper.ui.volume.VolumeSwitcher
 import io.github.mfachri820.backupper.domain.FileKind
 import io.github.mfachri820.backupper.domain.FileLayout
 import io.github.mfachri820.backupper.domain.FileSource
@@ -128,6 +129,7 @@ private fun BrowseBody(
             return@Column
         }
 
+        VolumeSwitcher(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         PrimaryTabRow(selectedTabIndex = state.tab.ordinal) {
             Tab(
                 selected = state.tab == BrowseTab.FOLDERS,

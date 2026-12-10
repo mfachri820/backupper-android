@@ -8,7 +8,10 @@ Priority order for every conflict: **1. never lose data, 2. fast selection/decis
 
 Never write code that:
 - deletes or overwrites a source file without an explicit **Apply** by the user, or (Move mode) without a **hash-verified** copy on the SSD;
-- changes or deletes anything on the SSD outside `/Backupper/`;
+- changes or deletes anything on an SSD **inside** `/Backupper/` (the backup copies) except through the backup engine,
+  or anything else on an SSD except by an explicit **Apply** while the user works on that drive (deletes go to the
+  drive's own `.backupper-trash/`). Decided 2026-12-10, amending PROMPT.md §9 and the old rule "never touch the SSD
+  outside `/Backupper/`" so drives can be cleaned; `Volumes.isProtected` is the guard;
 - sends file contents or thumbnails off the device (Jev gets metadata only);
 - commits secrets: API keys, keystores, `local.properties`.
 

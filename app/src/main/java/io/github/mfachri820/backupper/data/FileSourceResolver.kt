@@ -4,7 +4,6 @@ import io.github.mfachri820.backupper.data.db.FileEntity
 import io.github.mfachri820.backupper.domain.FileSort
 import io.github.mfachri820.backupper.domain.FileSource
 import io.github.mfachri820.backupper.domain.SmartGroup
-import io.github.mfachri820.backupper.storage.Volumes
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -17,7 +16,7 @@ class FileSourceResolver @Inject constructor(
     private val explore: ExploreRepository,
 ) {
     fun observe(source: FileSource, sort: FileSort = defaultSort(source)): Flow<List<FileEntity>> = when (source) {
-        is FileSource.Folder -> index.observeFilesIn(Volumes.PRIMARY, source.path, sort)
+        is FileSource.Folder -> index.observeFilesIn(source.path, sort)
         is FileSource.Kind -> index.observeFilesOfKind(source.kind, sort)
         is FileSource.Group -> groups.observeFiles(source.group, sort)
         is FileSource.Search -> index.search(source.query, sort)

@@ -22,8 +22,15 @@ data class WalkEntry(
  */
 object FileWalker {
 
-    /** [onEmptyDir] receives every directory (relative path) that has no entries at all. */
-    fun walk(root: File, onEmptyDir: (String) -> Unit = {}): Sequence<WalkEntry> = sequence {
+    /**
+     * [skipDir] decides which directories (relative path) are not entered; [onEmptyDir] receives
+     * every directory that has no entries at all.
+     */
+    fun walk(
+        root: File,
+        skipDir: (String) -> Boolean = FolderPaths::shouldSkipDir,
+        onEmptyDir: (String) -> Unit = {},
+    ): Sequence<WalkEntry> = sequence {
         val rootPath = root.toPath()
         val pending = ArrayDeque<Pair<Path, String>>() // (absolute dir, relative dir)
         pending.addLast(rootPath to "")
@@ -38,7 +45,7 @@ object FileWalker {
                     val name = child.fileName.toString()
                     val rel = FolderPaths.join(relDir, name)
                     when {
-                        attrs.isDirectory -> if (!FolderPaths.shouldSkipDir(rel)) pending.addLast(child to rel)
+                        attrs.isDirectory -> if (!skipDir(rel)) pending.addLast(child to rel)
                         attrs.isRegularFile -> yield(
                             WalkEntry(
                                 relativePath = rel,

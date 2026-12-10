@@ -19,7 +19,7 @@ data class TraySummary(val totals: List<TrayActionTotal>) {
     val isEmpty: Boolean get() = itemCount == 0
 }
 
-data class AddToTrayResult(val added: Int, val skippedLocked: Int)
+data class AddToTrayResult(val added: Int, val skippedLocked: Int, val skippedNotOnPhone: Int = 0)
 
 /** The global staging basket (brief 5.1). Nothing here touches files on disk. */
 @Singleton
@@ -37,7 +37,8 @@ class TrayRepository @Inject constructor(
 
     /**
      * Stages [fileIds] with [action]. Locked files are never staged for a destructive action
-     * (brief 5.5); they are counted in [AddToTrayResult.skippedLocked] instead.
+     * (brief 5.5); they are counted in [AddToTrayResult.skippedLocked] instead. Files already on a
+     * drive are never staged to be sent to a drive ([AddToTrayResult.skippedNotOnPhone]).
      */
     suspend fun add(fileIds: Collection<Long>, action: TrayAction): AddToTrayResult {
         if (fileIds.isEmpty()) return AddToTrayResult(0, 0)
@@ -47,16 +48,21 @@ class TrayRepository @Inject constructor(
         } else {
             emptySet()
         }
+        val offPhone = notOnPhone(ids, action)
         val now = System.currentTimeMillis()
-        val items = ids.filter { it !in locked }.map { TrayItemEntity(it, action, now) }
+        val items = ids.filter { it !in locked && it !in offPhone }.map { TrayItemEntity(it, action, now) }
         items.chunked(500).forEach { trayDao.upsert(it) }
-        return AddToTrayResult(added = items.size, skippedLocked = locked.size)
+        return AddToTrayResult(added = items.size, skippedLocked = locked.size, skippedNotOnPhone = (offPhone - locked).size)
     }
 
     suspend fun setAction(fileIds: List<Long>, action: TrayAction) {
         val locked = if (action.isDestructive) fileIds.chunked(900).flatMap { fileDao.lockedAmong(it) }.toSet() else emptySet()
-        fileIds.filter { it !in locked }.chunked(900).forEach { trayDao.setAction(it, action) }
+        val offPhone = notOnPhone(fileIds, action)
+        fileIds.filter { it !in locked && it !in offPhone }.chunked(900).forEach { trayDao.setAction(it, action) }
     }
+
+    private suspend fun notOnPhone(ids: List<Long>, action: TrayAction): Set<Long> =
+        if (action.sendsToDrive) ids.chunked(900).flatMap { fileDao.notOnPhoneAmong(it) }.toSet() else emptySet()
 
     suspend fun remove(fileIds: List<Long>) = fileIds.chunked(900).forEach { trayDao.remove(it) }
 

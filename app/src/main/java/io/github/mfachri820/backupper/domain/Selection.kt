@@ -17,6 +17,9 @@ enum class TrayAction {
 
     /** Actions that may never touch a locked file. */
     val isDestructive: Boolean get() = this == DELETE || this == MOVE_TO_SSD
+
+    /** Copies the file to a backup drive: only for files on the phone. */
+    val sendsToDrive: Boolean get() = this == COPY_TO_SSD || this == MOVE_TO_SSD
 }
 
 /**

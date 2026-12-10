@@ -78,6 +78,10 @@ class SelectionController(
                     append(" · ")
                     append(strings.plural(R.plurals.skipped_locked, result.skippedLocked, formatCount(result.skippedLocked)))
                 }
+                if (result.skippedNotOnPhone > 0) {
+                    append(" · ")
+                    append(strings.get(R.string.ssd_not_for_drive_files))
+                }
             }
             messages.post(UiMessage(text))
         }

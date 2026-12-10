@@ -2,5 +2,7 @@
 <!-- "Open with…" from the viewer, and sharing the exported log. -->
 <paths>
     <external-path name="storage" path="." />
+    <!-- External drives the user works on are mounted under /storage/<UUID>. -->
+    <root-path name="drives" path="storage/" />
     <cache-path name="exports" path="exports/" />
 </paths>

@@ -32,6 +32,9 @@ data class PurgeResult(val deleted: Int, val bytes: Long, val failures: List<Str
  * row whose file is still at its original place; [reconcile] cleans those up. A file is never
  * deleted from disk here except by [deletePermanently]/[purgeOlderThan], which only touch files
  * inside the trash folder, and [deleteWithoutTrash], which the UI guards with a strong confirmation.
+ *
+ * On an external drive the trash folder is on that drive, and Backupper's own backup folder
+ * (`/Backupper/`) is refused outright ([Volumes.isProtected]): those are the phone's backup copies.
  */
 @Singleton
 class TrashManager @Inject constructor(
@@ -48,6 +51,10 @@ class TrashManager @Inject constructor(
         for (file in files) {
             if (file.isLocked) {
                 failures += "${file.name}: locked"
+                continue
+            }
+            if (Volumes.isProtected(file.volumeId, file.relativePath)) {
+                failures += "${file.name}: in Backupper's backup folder"
                 continue
             }
             val root = Volumes.rootOf(file.volumeId)
@@ -164,6 +171,10 @@ class TrashManager @Inject constructor(
         for (file in files) {
             if (file.isLocked) {
                 failures += "${file.name}: locked"
+                continue
+            }
+            if (Volumes.isProtected(file.volumeId, file.relativePath)) {
+                failures += "${file.name}: in Backupper's backup folder"
                 continue
             }
             val target = Volumes.fileOf(file.volumeId, file.relativePath)

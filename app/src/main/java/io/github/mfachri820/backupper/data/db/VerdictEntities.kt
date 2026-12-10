@@ -105,17 +105,20 @@ data class LabelCount(val label: Label, val n: Int)
 
 @Dao
 interface AnalysisDao {
-    /** Files that share their size with at least one other file (duplicate candidates). */
+    /**
+     * Files on [volumeId] that share their size with another file on the same volume (duplicate
+     * candidates). Duplicates are only ever looked for within one volume.
+     */
     @Query(
         """
         SELECT id, volumeId, relativePath, sizeBytes, partialHash, fullHash FROM files
-        WHERE sizeBytes >= :minSize AND sizeBytes IN (
-            SELECT sizeBytes FROM files WHERE sizeBytes >= :minSize GROUP BY sizeBytes HAVING COUNT(*) > 1
+        WHERE volumeId = :volumeId AND sizeBytes >= :minSize AND sizeBytes IN (
+            SELECT sizeBytes FROM files WHERE volumeId = :volumeId AND sizeBytes >= :minSize GROUP BY sizeBytes HAVING COUNT(*) > 1
         )
         ORDER BY sizeBytes
         """,
     )
-    suspend fun sameSizeCandidates(minSize: Long): List<HashCandidate>
+    suspend fun sameSizeCandidates(volumeId: String, minSize: Long): List<HashCandidate>
 
     @Query("UPDATE files SET partialHash = :hash WHERE id = :id")
     suspend fun setPartialHash(id: Long, hash: String)
@@ -135,8 +138,8 @@ interface AnalysisDao {
     @Query("SELECT * FROM files WHERE volumeId = :volumeId")
     suspend fun allFiles(volumeId: String): List<FileEntity>
 
-    @Query("SELECT id, volumeId, relativePath FROM files WHERE kind = 'IMAGE' AND isHidden = 0 AND sharpness IS NULL AND sizeBytes > 0")
-    suspend fun imagesToAnalyze(): List<PhotoTodo>
+    @Query("SELECT id, volumeId, relativePath FROM files WHERE volumeId = :volumeId AND kind = 'IMAGE' AND isHidden = 0 AND sharpness IS NULL AND sizeBytes > 0")
+    suspend fun imagesToAnalyze(volumeId: String): List<PhotoTodo>
 
     @Query("UPDATE files SET perceptualHash = :hash, sharpness = :sharpness, brightness = :brightness WHERE id = :id")
     suspend fun setPhotoMetrics(id: Long, hash: Long?, sharpness: Double, brightness: Double?)
