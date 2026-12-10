@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,7 +35,7 @@ fun HomeBackupCard(onOpenBackup: () -> Unit, viewModel: BackupViewModel = hiltVi
     val lastBackup = state.drives.drives.mapNotNull { it.drive.lastBackupAt }.maxOrNull()
     val lastText = lastBackup?.let { stringResource(R.string.last_backup, formatDate(it)) } ?: stringResource(R.string.last_backup_never)
 
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.home_backup_title), style = MaterialTheme.typography.titleMedium)
             when {

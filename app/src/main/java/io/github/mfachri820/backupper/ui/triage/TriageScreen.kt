@@ -8,6 +8,12 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -33,13 +39,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -124,20 +130,32 @@ fun TriageScreen(
 
 @Composable
 private fun Header(state: TriageUiState, onClose: () -> Unit, onUndo: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onClose) {
             Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.action_close))
         }
-        Text(
-            stringResource(
-                R.string.triage_header,
-                formatCount(minOf(state.index + 1, state.items.size)),
-                formatCount(state.items.size),
-                ByteFormat.format(state.bytesMarked),
-            ),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                stringResource(
+                    R.string.triage_position,
+                    formatCount(minOf(state.index + 1, state.items.size)),
+                    formatCount(state.items.size),
+                ),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (state.bytesMarked > 0) {
+                Text(
+                    stringResource(R.string.triage_marked_short, ByteFormat.format(state.bytesMarked)),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                )
+            }
+        }
         IconButton(onClick = onUndo, enabled = state.canUndo) {
             Icon(painterResource(R.drawable.ic_undo), contentDescription = stringResource(R.string.action_undo))
         }
@@ -145,9 +163,70 @@ private fun Header(state: TriageUiState, onClose: () -> Unit, onUndo: () -> Unit
     if (state.items.isNotEmpty()) {
         LinearProgressIndicator(
             progress = { state.index.toFloat() / state.items.size },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp)),
+            drawStopIndicator = {},
+            gapSize = 0.dp,
         )
     }
+}
+
+/** Each decision has its own colour, used for the drag border, the stamp and its button. */
+@Composable
+private fun TriageDecision.colors(): Pair<Color, Color> {
+    val c = MaterialTheme.colorScheme
+    return when (this) {
+        TriageDecision.KEEP -> c.primaryContainer to c.onPrimaryContainer
+        TriageDecision.DELETE -> c.errorContainer to c.onErrorContainer
+        TriageDecision.SSD -> c.tertiaryContainer to c.onTertiaryContainer
+        TriageDecision.LATER -> c.secondaryContainer to c.onSecondaryContainer
+    }
+}
+
+@Composable
+private fun TriageDecision.strongColor(): Color {
+    val c = MaterialTheme.colorScheme
+    return when (this) {
+        TriageDecision.KEEP -> c.primary
+        TriageDecision.DELETE -> c.error
+        TriageDecision.SSD -> c.tertiary
+        TriageDecision.LATER -> c.secondary
+    }
+}
+
+/** The big label that appears on the card while it is dragged towards a decision. */
+@Composable
+private fun DecisionStamp(decision: TriageDecision, modifier: Modifier = Modifier) {
+    val (bg, fg) = decision.colors()
+    Row(
+        modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(bg)
+            .border(2.dp, decision.strongColor(), RoundedCornerShape(16.dp))
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(decision.iconRes()), contentDescription = null, tint = fg)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(decision.labelRes()), style = MaterialTheme.typography.titleLarge, color = fg)
+    }
+}
+
+/** Small rounded label on the card ("Backed up", "3 copies"). */
+@Composable
+private fun InfoPill(text: String, container: Color, content: Color) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = content,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(container)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
 }
 
 @Composable
@@ -285,60 +364,81 @@ private fun TriageCard(
 ) {
     Card(
         modifier = modifier,
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        border = hint?.let { BorderStroke(4.dp, if (it == TriageDecision.DELETE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) },
+        shape = MaterialTheme.shapes.extraLarge,
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = hint?.let { BorderStroke(4.dp, it.strongColor()) },
     ) {
         when (item) {
             is TriageItem.Single -> Column(Modifier.fillMaxSize()) {
-                FilePreview(item.file, playVideo = playVideo, modifier = Modifier.fillMaxWidth().weight(1f))
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    FilePreview(item.file, playVideo = playVideo, modifier = Modifier.fillMaxSize())
+                    if (hint != null) DecisionStamp(hint, Modifier.align(Alignment.TopCenter).padding(top = 20.dp))
+                }
                 Column(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(max = 220.dp)
                         .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    if (hint != null) {
-                        Text(stringResource(hint.labelRes()), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-                    }
-                    Text(item.file.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.MiddleEllipsis)
+                    Text(item.file.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.MiddleEllipsis)
                     Text(
                         stringResource(R.string.file_size_date, ByteFormat.format(item.file.sizeBytes), formatDate(item.file.modifiedAt)),
                         style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
                     )
-                    Text(item.file.parentPath.ifEmpty { "/" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (backedUp) {
-                        Text(stringResource(R.string.backed_up), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    }
-                    if (duplicateCount > 0) {
-                        Text(
-                            pluralStringResource(R.plurals.duplicate_count, duplicateCount, duplicateCount),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.tertiary,
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            painterResource(R.drawable.ic_nav_browse),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
                         )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            item.file.parentPath.ifEmpty { "/" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.StartEllipsis,
+                        )
+                    }
+                    if (backedUp || duplicateCount > 0) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 2.dp)) {
+                            if (backedUp) {
+                                InfoPill(stringResource(R.string.backed_up), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+                            }
+                            if (duplicateCount > 0) {
+                                InfoPill(
+                                    pluralStringResource(R.plurals.duplicate_count, duplicateCount, duplicateCount),
+                                    MaterialTheme.colorScheme.tertiaryContainer,
+                                    MaterialTheme.colorScheme.onTertiaryContainer,
+                                )
+                            }
+                        }
                     }
                     VerdictSummary(verdict)
                 }
             }
-            is TriageItem.Group -> Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (hint != null) {
-                    Text(stringResource(hint.labelRes()), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-                }
+            is TriageItem.Group -> Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (hint != null) DecisionStamp(hint, Modifier.align(Alignment.CenterHorizontally))
                 Text(
                     pluralStringResource(R.plurals.group_card_title, item.files.size, item.files.size, ByteFormat.format(item.files.first().sizeBytes)),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                 )
                 Text(stringResource(R.string.group_card_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FilePreview(item.files.first(), playVideo = false, modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(12.dp)))
+                FilePreview(item.files.first(), playVideo = false, modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(20.dp)))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(item.files, key = { it.id }) { f ->
                         val kept = f.id in item.keepers
                         Column(
                             Modifier
                                 .size(width = 120.dp, height = 150.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .border(3.dp, if (kept) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (kept) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer)
+                                .border(3.dp, if (kept) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, RoundedCornerShape(16.dp))
                                 .clickable(onClickLabel = stringResource(R.string.action_toggle_keeper)) { onToggleKeeper(f.id) }
                                 .padding(6.dp),
                         ) {
@@ -357,26 +457,38 @@ private fun TriageCard(
     }
 }
 
-/** One-handed buttons, ordered ← ↓ ↑ → and labelled with the current gesture mapping. */
+/** One-handed round buttons, ordered ← ↓ ↑ → and labelled with the current gesture mapping. */
 @Composable
 private fun DecisionButtons(mapping: SwipeMapping, ssdAllowed: Boolean, onDecide: (TriageDecision) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         listOf(SwipeDirection.LEFT, SwipeDirection.DOWN, SwipeDirection.UP, SwipeDirection.RIGHT).forEach { dir ->
             val decision = mapping.decisionFor(dir)
-            FilledTonalButton(
-                onClick = { onDecide(decision) },
-                enabled = decision != TriageDecision.SSD || ssdAllowed,
-                modifier = Modifier.heightIn(min = 64.dp),
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(painterResource(decision.iconRes()), contentDescription = null)
-                    Text(stringResource(decision.labelRes()), style = MaterialTheme.typography.labelMedium)
+            val enabled = decision != TriageDecision.SSD || ssdAllowed
+            val (bg, fg) = decision.colors()
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilledIconButton(
+                    onClick = { onDecide(decision) },
+                    enabled = enabled,
+                    shape = CircleShape,
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = bg, contentColor = fg),
+                    modifier = Modifier.size(64.dp),
+                ) {
+                    Icon(
+                        painterResource(decision.iconRes()),
+                        contentDescription = stringResource(decision.labelRes()),
+                        modifier = Modifier.size(28.dp),
+                    )
                 }
+                Text(
+                    stringResource(decision.labelRes()),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                )
             }
         }
     }
@@ -394,25 +506,45 @@ private fun Summary(state: TriageUiState, onApply: () -> Unit, onLeave: () -> Un
         if (state.items.isEmpty()) {
             Text(stringResource(R.string.triage_nothing), style = MaterialTheme.typography.bodyLarge)
         }
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                stringResource(R.string.triage_marked, ByteFormat.format(state.bytesMarked)),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.padding(20.dp),
+            )
+        }
         TriageDecision.entries.forEach { d ->
             val n = state.counts[d] ?: 0
             if (n > 0) {
+                val (bg, fg) = d.colors()
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(d.iconRes()), contentDescription = null)
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(bg),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(painterResource(d.iconRes()), contentDescription = null, tint = fg, modifier = Modifier.size(22.dp))
+                    }
                     Text(
-                        stringResource(d.labelRes()) + " · " + formatCount(n),
+                        stringResource(d.labelRes()),
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(start = 12.dp),
+                        modifier = Modifier.padding(start = 14.dp).weight(1f),
                     )
+                    Text(formatCount(n), style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
-        Text(stringResource(R.string.triage_marked, ByteFormat.format(state.bytesMarked)), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.weight(1f))
         Button(onClick = onApply, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text(stringResource(R.string.triage_apply_now)) }
         OutlinedButton(onClick = onLeave, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text(stringResource(R.string.triage_leave_in_tray)) }
         if (state.canUndo) {
-            OutlinedButton(onClick = onUndo, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_undo)) }
+            TextButton(onClick = onUndo, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_undo)) }
         }
     }
 }

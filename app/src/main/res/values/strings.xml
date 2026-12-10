@@ -264,7 +264,6 @@
     <string name="decision_ssd">SSD</string>
     <string name="decision_later">Later</string>
 
-    <string name="triage_header">%1$s / %2$s · %3$s marked to free</string>
     <string name="triage_done_title">All done</string>
     <string name="triage_nothing">Nothing to sort here right now.</string>
     <string name="triage_marked">%1$s marked to free</string>
@@ -543,4 +542,10 @@
     <string name="volume_backup_note">Backups always copy the phone.</string>
     <string name="home_drive_note">Cleaning %1$s. Deleted files go to the Trash on that drive. Backupper\'s own backup folder is never shown or touched.</string>
     <string name="ssd_not_for_drive_files">Already on a drive: Send to SSD is for phone files</string>
+    <!-- Home redesign -->
+    <string name="home_free_up_total">Up to %1$s to free</string>
+    <string name="storage_percent">%1$d%%</string>
+    <string name="storage_used_label">used</string>
+    <string name="triage_position">%1$s of %2$s</string>
+    <string name="triage_marked_short">%1$s marked</string>
 </resources>

@@ -111,6 +111,22 @@ fun SmartGroup.titleRes(): Int = when (this) {
     SmartGroup.BLURRY -> R.string.group_blurry
 }
 
+/** Icon for the group's tile on Home. */
+fun SmartGroup.iconRes(): Int = when (this) {
+    SmartGroup.DUPLICATES -> R.drawable.ic_copies
+    SmartGroup.LARGE -> R.drawable.ic_file
+    SmartGroup.BIG_VIDEOS -> R.drawable.ic_play
+    SmartGroup.SCREENSHOTS -> R.drawable.ic_screenshot
+    SmartGroup.OLD_DOWNLOADS -> R.drawable.ic_download
+    SmartGroup.APKS -> R.drawable.ic_apk
+    SmartGroup.MESSENGER_RECEIVED, SmartGroup.MESSENGER_SENT -> R.drawable.ic_chat
+    SmartGroup.JUNK_FILES -> R.drawable.ic_delete
+    SmartGroup.LIKELY_JUNK -> R.drawable.ic_spark
+    SmartGroup.BACKED_UP -> R.drawable.ic_nav_backup
+    SmartGroup.SIMILAR -> R.drawable.ic_nav_explore
+    SmartGroup.BLURRY -> R.drawable.ic_image
+}
+
 fun SmartGroup.descriptionRes(): Int = when (this) {
     SmartGroup.DUPLICATES -> R.string.group_duplicates_desc
     SmartGroup.LARGE -> R.string.group_large_desc
